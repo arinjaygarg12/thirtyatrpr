@@ -496,7 +496,12 @@ if (!window.gsap) {
     font-size: clamp(22px, 2.5vw, 30px);
     line-height: 1.12;
     letter-spacing: -0.015em;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
+  #heroContent { position: relative; z-index: 1; min-height: 108px; }
   .hero-sub {
     margin-top: 6px;
     font-size: 13px;
@@ -506,6 +511,7 @@ if (!window.gsap) {
   .hero-sub .sep { opacity: 0.4; }
   .hero-chips {
     display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px;
+    min-height: 31px;
   }
   .hero-action-chip {
     display: inline-flex; align-items: center; gap: 6px;
@@ -515,6 +521,7 @@ if (!window.gsap) {
     background: var(--surface-2);
     border: 1px solid var(--border);
     color: var(--ink);
+    white-space: nowrap; flex-shrink: 0;
     transition: border-color 0.2s, transform 0.15s, background-color 0.2s;
   }
   .hero-action-chip:hover { border-color: var(--accent); transform: translateY(-1px); }
@@ -560,15 +567,21 @@ if (!window.gsap) {
   .range-wrap { flex: 1; display: flex; align-items: center; gap: 10px; }
   #timeRange {
     -webkit-appearance: none; appearance: none;
-    width: 100%; height: 6px;
-    border-radius: 99px;
-    background: var(--surface-3);
+    width: 100%; height: 28px; padding: 11px 0;
+    background: transparent;
     outline: none;
     cursor: pointer;
+    touch-action: none;
+  }
+  #timeRange::-webkit-slider-runnable-track {
+    height: 6px; border-radius: 99px; background: var(--surface-3);
+  }
+  #timeRange::-moz-range-track {
+    height: 6px; border-radius: 99px; background: var(--surface-3);
   }
   #timeRange::-webkit-slider-thumb {
     -webkit-appearance: none;
-    width: 18px; height: 18px;
+    width: 20px; height: 20px; margin-top: -7px;
     border-radius: 50%;
     background: var(--scrubber);
     border: 3px solid var(--surface-solid);
@@ -1461,12 +1474,19 @@ if (!window.gsap) {
     }
     .card { padding: 14px 13px; border-radius: 18px; }
     .hero-card { padding: 15px 15px; border-radius: 18px; }
+    #heroContent { min-height: 174px; }
     .hero-grid { grid-template-columns: auto minmax(0, 1fr); gap: 13px; }
     .ring-box, .ring-box svg { width: 66px; height: 66px; }
     .ring-center strong { font-size: 12px; }
     .ring-center span { font-size: 9px; }
-    .hero-title { font-size: 20px; }
-    .hero-sub { font-size: 12px; gap: 6px; }
+    .hero-title { font-size: 20px; min-height: 2.24em; }
+    .hero-sub { font-size: 12px; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hero-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; min-height: 33px; }
+    .hero-chips::-webkit-scrollbar { display: none; }
+    .hero-scrubber-bar { margin-top: 10px; padding-top: 10px; }
+    #timeRange { height: 36px; padding: 15px 0; }
+    #timeRange::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -10px; }
+    #timeRange::-moz-range-thumb { width: 26px; height: 26px; }
     .hero-right {
       grid-column: 1 / -1; min-width: 0; flex-direction: row;
       justify-content: space-between; align-items: center; width: 100%;
@@ -1613,7 +1633,17 @@ if (!window.gsap) {
 
     <!-- ===== HERO: LIVE "RIGHT NOW" / EXAM TICKET ===== -->
     <section class="hero-wrap">
-      <div class="hero-card" id="heroCard"></div>
+      <div class="hero-card" id="heroCard">
+        <div id="heroContent"></div>
+        <div class="hero-scrubber-bar" id="heroScrubberBar">
+          <label for="timeRange">Time Travel</label>
+          <div class="range-wrap">
+            <span class="mono" style="font-size:10px;color:var(--ink-faint);">7:30a</span>
+            <input type="range" id="timeRange" min="450" max="1290" step="5" value="675">
+            <span class="mono" style="font-size:10px;color:var(--ink-faint);">9:30p</span>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- ===== VIEW: TODAY ===== -->
@@ -1818,6 +1848,7 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
     cmdIndex: 0,
     cmdResults: [],
     scrubberDrag: null,
+    isScrubbing: false,
     mockMovedSet: new Set(['2026-11-09|MA101']) // subtle demo badge showing live BR edit affordance
   };
 
@@ -1856,8 +1887,8 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
       .map(w => '<span class="word-mask"><span class="word-inner">' + esc(w) + '</span></span>').join('');
   }
   function animateHeroWords(isTicket) {
-    if (!hasGSAP) return;
-    const words = document.querySelectorAll('#heroCard .word-inner');
+    if (!hasGSAP || state.isScrubbing) return;
+    const words = document.querySelectorAll('#heroContent .word-inner');
     if (words.length) {
       gsap.fromTo(words, { yPercent: 115, opacity: 0 }, {
         yPercent: 0, opacity: 1, duration: 0.56, stagger: 0.045, ease: 'expo.out', clearProps: 'transform,opacity'
@@ -2034,18 +2065,39 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
   }
 
   // ================= HERO CARD =================
-  function renderHero() {
+  function lockHeroHeight() {
+    state.isScrubbing = true;
     const card = $('heroCard');
+    if (card && card.offsetHeight) {
+      card.style.height = card.offsetHeight + 'px';
+      card.style.minHeight = card.offsetHeight + 'px';
+      card.style.overflow = 'hidden';
+    }
+  }
+  function unlockHeroHeight() {
+    state.isScrubbing = false;
+    const card = $('heroCard');
+    if (card) {
+      card.style.height = '';
+      card.style.minHeight = '';
+      card.style.overflow = '';
+    }
+  }
+  function renderHero() {
+    const content = $('heroContent');
+    const bar = $('heroScrubberBar');
+    if (!content) return;
     const dayObj = D.schedules[state.date][ME];
     const items = itemsFor(ME, state.date);
     const isExamTicket = state.date === D.meta.examDate && dayObj.seat;
 
     if (isExamTicket) {
+      if (bar) bar.style.display = 'none';
       const otherSeats = D.students.slice(1).filter(st => D.schedules[state.date][st.entry].seat).map(st => {
         const s = D.schedules[state.date][st.entry].seat;
         return '<span class="hero-action-chip">' + esc(st.short) + ' · ' + esc(s.room) + ' (' + esc(s.seat) + ')</span>';
       }).join('');
-      card.innerHTML =
+      content.innerHTML =
         '<div class="exam-ticket">' +
           '<div>' +
             '<div class="hero-eyebrow"><span class="status-pill exam">MID-SEM EXAM TICKET</span> ' + esc(dayObj.dow) + ', ' + esc(dayObj.label) + '</div>' +
@@ -2066,6 +2118,10 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
       animateHeroWords(true);
       return;
     }
+
+    if (bar) bar.style.display = '';
+    const tr = $('timeRange');
+    if (tr && !state.isScrubbing && document.activeElement !== tr) tr.value = Math.round(state.nowMin);
 
     const now = state.nowMin;
     const active = items.find(it => now >= it.sMin && now < it.eMin);
@@ -2114,13 +2170,13 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
     }
 
     const offset = circ * (1 - ringPct);
-    card.innerHTML =
+    content.innerHTML =
       '<div class="hero-grid">' +
         '<div class="ring-box">' +
           '<svg viewBox="0 0 82 82"><circle class="ring-track" cx="41" cy="41" r="34"/><circle class="ring-prog" id="heroRing" cx="41" cy="41" r="34" stroke-dasharray="' + circ.toFixed(1) + '" stroke-dashoffset="' + offset.toFixed(1) + '" style="stroke:' + ringColor + '"/></svg>' +
           '<div class="ring-center"><strong id="heroRingVal">' + ringVal + '</strong><span>' + ringLabel + '</span></div>' +
         '</div>' +
-        '<div>' +
+        '<div style="min-width:0;">' +
           '<div class="hero-eyebrow"><span class="status-pill ' + pillCls + '">' + pillTxt + '</span> ' + esc(dayObj.dow) + ', ' + esc(dayObj.label) + ' · ' + done + '/' + total + ' done</div>' +
           '<h1 class="hero-title">' + splitWordsHtml(title) + '</h1>' +
           '<div class="hero-sub">' + sub + '</div>' +
@@ -2132,18 +2188,8 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
             (next ? '<span>up next</span><strong>' + esc(next.code) + ' · ' + fmtTime(next.sMin) + '</strong>' : '<span>evening</span><strong>All classes wrapped</strong>') +
           '</div>' +
         '</div>' +
-      '</div>' +
-      '<div class="hero-scrubber-bar">' +
-        '<label for="timeRange">Time Travel</label>' +
-        '<div class="range-wrap">' +
-          '<span class="mono" style="font-size:10px;color:var(--ink-faint);">7:30a</span>' +
-          '<input type="range" id="timeRange" min="' + TL_START + '" max="' + TL_END + '" step="5" value="' + Math.round(now) + '">' +
-          '<span class="mono" style="font-size:10px;color:var(--ink-faint);">9:30p</span>' +
-        '</div>' +
       '</div>';
 
-    const tr = $('timeRange');
-    if (tr) tr.addEventListener('input', (e) => { stopPlay(); setNow(Number(e.target.value), true); });
     const peekBtn = $('heroPeekBtn');
     if (peekBtn && active) peekBtn.addEventListener('click', () => openBlockPeek(active));
     const roomsBtn = $('heroRoomsBtn');
@@ -2155,25 +2201,23 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
     if (!updateHeroScrubFast._quiet) animateHeroWords(false);
   }
 
-  // Smoothly update ONLY fast-changing bits while dragging/playing (no full DOM teardown of range thumb!)
+  // Smoothly update ONLY fast-changing bits while dragging/playing (never touches #timeRange!)
   function updateHeroScrubFast() {
     const dayObj = D.schedules[state.date][ME];
     if (state.date === D.meta.examDate && dayObj.seat) return;
     const sc = $('simClock');
     if (sc) sc.textContent = fmtTime(state.nowMin);
     const tr = $('timeRange');
-    if (tr && document.activeElement !== tr) tr.value = Math.round(state.nowMin);
+    if (tr && !state.isScrubbing && document.activeElement !== tr) tr.value = Math.round(state.nowMin);
 
-    // Re-render hero text only when crossing an item boundary (keeps input smooth!)
+    // Only re-render #heroContent when crossing an item boundary (#timeRange stays untouched!)
     const items = itemsFor(ME, state.date);
     const sig = items.map(it => state.nowMin >= it.sMin && state.nowMin < it.eMin ? 'A' : (state.nowMin >= it.eMin ? 'P' : 'F')).join('') + '|' + mealAt(state.date, state.nowMin).key + mealAt(state.date, state.nowMin).active;
     if (updateHeroScrubFast.lastSig !== sig) {
       updateHeroScrubFast.lastSig = sig;
-      const wasRangeFocused = document.activeElement && document.activeElement.id === 'timeRange';
       updateHeroScrubFast._quiet = true;
       renderHero();
       updateHeroScrubFast._quiet = false;
-      if (wasRangeFocused && $('timeRange')) $('timeRange').focus();
       pulseLaserRipple();
     } else {
       // Just tick the ring & countdown inside active/gap
@@ -2294,7 +2338,7 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
         type: 'y',
         bounds: { minY: 0, maxY: totalH },
         allowContextMenu: true,
-        onPress() { stopPlay(); pulseLaserRipple(); },
+        onPress() { stopPlay(); lockHeroHeight(); pulseLaserRipple(); },
         onDrag() {
           const yVal = gsap.getProperty(nowLine, 'y');
           const vel = yVal - prevY;
@@ -2307,6 +2351,7 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
           syncVisualsToTime();
         },
         onRelease() {
+          unlockHeroHeight();
           if (tiltTo) gsap.to('#nowHandle', { rotation: 0, duration: 0.55, ease: 'elastic.out(1, 0.4)' });
           pulseLaserRipple();
         }
@@ -2356,8 +2401,13 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
         }
       }
     });
-    // Sync mess active meal highlight
-    renderMess();
+    // Only re-render mess panel when the active meal actually changes (zero mid-drag DOM churn)
+    const curMeal = mealAt(state.date, state.nowMin);
+    const mealSig = state.date + '|' + curMeal.key + '|' + curMeal.active + '|' + !!curMeal.past;
+    if (syncVisualsToTime.lastMealSig !== mealSig) {
+      syncVisualsToTime.lastMealSig = mealSig;
+      renderMess();
+    }
     // Sync squad laser & live status pills if visible
     if (state.view === 'squads') updateSquadLaser();
     if (state.view === 'explore' && state.exploreTab === 'rooms') renderExploreBody();
@@ -3023,6 +3073,17 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
   }
 
   // ================= WIRE EVENTS =================
+  // Mount persistent #timeRange ONCE so mobile touch capture never drops across state changes
+  const mainTimeRange = $('timeRange');
+  if (mainTimeRange) {
+    mainTimeRange.addEventListener('pointerdown', lockHeroHeight);
+    mainTimeRange.addEventListener('touchstart', lockHeroHeight, { passive: true });
+    mainTimeRange.addEventListener('mousedown', lockHeroHeight);
+    ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup'].forEach(ev =>
+      window.addEventListener(ev, () => { if (state.isScrubbing) unlockHeroHeight(); }, { passive: true })
+    );
+    mainTimeRange.addEventListener('input', (e) => { stopPlay(); setNow(Number(e.target.value), true); });
+  }
   document.querySelectorAll('[data-view]').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
   document.querySelectorAll('[data-theme-set]').forEach(btn => btn.addEventListener('click', (e) => setTheme(btn.dataset.themeSet, e)));
   $('mobileThemeBtn').addEventListener('click', (e) => {
