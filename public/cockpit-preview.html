@@ -146,7 +146,14 @@ if (!window.gsap) {
     --scrubber-glow: rgba(52, 196, 138, 0.42);
   }
 
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  button, [data-ctx-toggle], .date-pill, .pill-btn, .tl-block, .tl-gap, .meal-row, .room-card, .wk-item, .heat-cell, .overlap-band, .overlap-chip, .more-sheet-btn {
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  button:focus:not(:focus-visible), [data-ctx-toggle]:focus:not(:focus-visible) { outline: none; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   html, body { margin: 0; padding: 0; }
   body {
     background-color: var(--bg);
@@ -1577,12 +1584,13 @@ if (!window.gsap) {
       border-radius: 20px; padding: 16px;
     }
 
-    /* Collapsible 1-line mobile context cards (Mess / Kaizen / Pulse) */
+    /* Collapsible 1-line mobile context cards (Mess / Kaizen / Pulse) — driven by GSAP height accordion */
     .context-stack { gap: 9px; }
-    .context-stack .card .card-head { margin-bottom: 0; cursor: pointer; }
-    .ctx-chevron { display: inline-block; }
-    .context-stack .card:not(.ctx-open) .ctx-body { display: none; }
-    .context-stack .card.ctx-open .card-head { margin-bottom: 10px; }
+    .context-stack .card .card-head { margin-bottom: 0; cursor: pointer; touch-action: manipulation; }
+    .ctx-chevron { display: inline-block; transform-origin: center; }
+    .context-stack .card .ctx-body { overflow: hidden; padding-top: 10px; }
+    .context-stack .card:not(.ctx-open) .ctx-body { display: none; height: 0; opacity: 0; padding-top: 0; }
+    .context-stack .card.ctx-open .card-head { margin-bottom: 0; }
 
     .squad-swipe-hint { display: block; }
     .week-grid { grid-template-columns: minmax(0, 1fr); }
@@ -3226,19 +3234,71 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
   $('sheetBackdrop').addEventListener('click', closeAllSheets);
   $('sheetExamBtn').addEventListener('click', () => { closeAllSheets(); selectDate(state.date === D.meta.examDate ? D.meta.defaultDate : D.meta.examDate); });
   $('sheetReplayBtn').addEventListener('click', () => { closeAllSheets(); playIntroChoreography(); });
-  // Collapsible context cards on mobile (tap card header to expand/collapse)
+  // Silky GSAP accordion for mobile collapsible context cards (Mess / Kaizen / Pulse)
+  function toggleCtxCard(card) {
+    const body = card.querySelector('.ctx-body');
+    const chev = card.querySelector('.ctx-chevron');
+    if (!body) return;
+    const isOpening = !card.classList.contains('ctx-open');
+    if (hasGSAP) {
+      gsap.killTweensOf(body);
+      if (chev) gsap.killTweensOf(chev);
+      // Tactile tap press on the card itself
+      gsap.fromTo(card, { scale: 0.982 }, { scale: 1, duration: 0.34, ease: 'elastic.out(1, 0.55)', clearProps: 'transform' });
+    }
+    if (isOpening) {
+      card.classList.add('ctx-open');
+      if (!hasGSAP) return;
+      body.style.display = 'block';
+      body.style.overflow = 'hidden';
+      body.style.height = 'auto';
+      const targetH = body.scrollHeight;
+      const inner = body.querySelectorAll('.meal-row, .kz-bar-track, #kzDesc, .heat-grid, .heat-tooltip');
+      gsap.fromTo(body,
+        { height: 0, opacity: 0, paddingTop: 0 },
+        { height: targetH, opacity: 1, paddingTop: 10, duration: 0.44, ease: 'expo.out',
+          onComplete: () => { body.style.height = ''; body.style.overflow = ''; body.style.paddingTop = ''; }
+        }
+      );
+      if (inner.length) {
+        gsap.fromTo(inner, { y: 12, opacity: 0 }, { y: 0, opacity: 1, duration: 0.36, stagger: 0.04, ease: 'power3.out', delay: 0.06, clearProps: 'transform,opacity' });
+      }
+      if (chev) gsap.to(chev, { rotation: 180, duration: 0.42, ease: 'back.out(2.2)' });
+    } else {
+      if (!hasGSAP) { card.classList.remove('ctx-open'); return; }
+      const startH = body.offsetHeight;
+      body.style.overflow = 'hidden';
+      gsap.fromTo(body,
+        { height: startH, opacity: 1, paddingTop: 10 },
+        { height: 0, opacity: 0, paddingTop: 0, duration: 0.28, ease: 'power3.inOut',
+          onComplete: () => {
+            card.classList.remove('ctx-open');
+            body.style.display = ''; body.style.height = ''; body.style.overflow = ''; body.style.opacity = ''; body.style.paddingTop = '';
+          }
+        }
+      );
+      if (chev) gsap.to(chev, { rotation: 0, duration: 0.32, ease: 'power2.inOut' });
+    }
+  }
   document.querySelectorAll('[data-ctx-toggle]').forEach(head => {
     head.addEventListener('click', () => {
       if (!window.matchMedia || !window.matchMedia('(max-width: 860px)').matches) return;
       const card = head.closest('[data-ctx-card]');
-      if (!card) return;
-      card.classList.toggle('ctx-open');
-      if (hasGSAP && card.classList.contains('ctx-open')) {
-        const b = card.querySelector('.ctx-body');
-        if (b) gsap.fromTo(b, { opacity: 0, y: -6 }, { opacity: 1, y: 0, duration: 0.28, ease: 'power2.out' });
-      }
+      if (card) toggleCtxCard(card);
     });
   });
+  // Clear any mobile accordion inline styles if resized back to desktop
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(max-width: 860px)');
+    const onMq = () => {
+      if (!mq.matches) {
+        document.querySelectorAll('.ctx-body, .ctx-chevron').forEach(el => {
+          el.style.display = ''; el.style.height = ''; el.style.overflow = ''; el.style.opacity = ''; el.style.transform = '';
+        });
+      }
+    };
+    if (mq.addEventListener) mq.addEventListener('change', onMq);
+  }
   // Allow tapping mobile Now card to peek current session
   $('heroContent').addEventListener('click', (e) => {
     if (e.target.closest('button')) return;
