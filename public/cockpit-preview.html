@@ -603,6 +603,21 @@ if (!window.gsap) {
     box-shadow: 0 0 14px var(--scrubber-glow);
     cursor: grab;
   }
+  .now-reset-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 9px; border-radius: 99px; flex-shrink: 0;
+    background: var(--surface-2); border: 1px solid var(--border);
+    font-family: var(--font-mono); font-size: 10px; font-weight: 700;
+    color: var(--ink-soft); white-space: nowrap;
+    transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+  }
+  .now-reset-btn:hover { border-color: var(--ok); color: var(--ink); }
+  .now-reset-btn i {
+    width: 5px; height: 5px; border-radius: 50%; background: var(--ok); display: inline-block;
+  }
+  .now-reset-btn.is-now {
+    background: var(--ok-soft); border-color: var(--ok-line); color: var(--ok);
+  }
 
   /* Exam Ticket Mode (Inside Hero) */
   .exam-ticket {
@@ -1723,6 +1738,7 @@ if (!window.gsap) {
             <input type="range" id="timeRange" min="450" max="1290" step="5" value="675">
             <span class="mono" style="font-size:10px;color:var(--ink-faint);">9:30p</span>
           </div>
+          <button class="now-reset-btn" id="resetNowBtn" title="Reset timeline to current time"><i></i>Now</button>
           <button class="mobile-play-mini" id="mobilePlayBtn" aria-label="Play full day">▶</button>
         </div>
       </div>
@@ -1828,6 +1844,7 @@ if (!window.gsap) {
           <span class="mono" style="font-size:10px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.08em;">Laser</span>
           <input type="range" id="squadTimeRange" min="480" max="1260" step="5" value="675">
           <strong class="mono" id="squadTimeLabel" style="font-size:11.5px;min-width:68px;text-align:right;">11:15 AM</strong>
+          <button class="now-reset-btn" id="squadResetNowBtn" title="Reset to current time"><i></i>Now</button>
         </div>
         <div class="squad-swipe-hint">← swipe timeline sideways (names stay pinned) →</div>
         <div class="squad-scroll">
@@ -2520,6 +2537,7 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
     // Sync squad laser & live status pills if visible
     if (state.view === 'squads') updateSquadLaser();
     if (state.view === 'explore' && state.exploreTab === 'rooms') renderExploreBody();
+    syncNowResetButtons();
   }
 
   function setNow(mins, fromRange) {
@@ -3043,8 +3061,28 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
     stopPlay();
     if (hasGSAP) {
       const obj = { m: state.nowMin };
-      gsap.to(obj, { m: clamp(targetMin, TL_START, TL_END), duration: 0.75, ease: 'power3.inOut', onUpdate: () => setNow(obj.m) });
+      gsap.to(obj, { m: clamp(targetMin, TL_START, TL_END), duration: 0.75, ease: 'power3.inOut', onUpdate: () => setNow(obj.m), onComplete: pulseLaserRipple });
     } else setNow(targetMin);
+  }
+  function currentClockMins() {
+    const d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  }
+  function syncNowResetButtons() {
+    const target = clamp(currentClockMins(), TL_START, TL_END);
+    const atNow = Math.abs(state.nowMin - target) < 6;
+    ['resetNowBtn', 'squadResetNowBtn'].forEach(id => {
+      const b = $(id);
+      if (b) b.classList.toggle('is-now', atNow);
+    });
+  }
+  function resetToCurrentTime() {
+    const real = currentClockMins();
+    const clamped = clamp(real, TL_START, TL_END);
+    animateScrubTo(clamped);
+    if (real < TL_START) toast('Now is ' + fmtTime(real) + ' — timeline starts at 7:30 AM');
+    else if (real > TL_END) toast('Now is ' + fmtTime(real) + ' — timeline ends at 9:30 PM');
+    else toast('Synced to current time · ' + fmtTime(real));
   }
 
   function togglePlay() {
@@ -3080,6 +3118,7 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
   function buildCmdResults(q) {
     const s = q.trim().toLowerCase();
     const actions = [
+      { sec: 'Actions', label: 'Reset timeline to current time', badge: 'Now', run: () => { switchView('today'); resetToCurrentTime(); } },
       { sec: 'Actions', label: 'Play full-day time-travel simulation', badge: 'GSAP', run: () => { switchView('today'); togglePlay(); } },
       { sec: 'Actions', label: 'Preview Mid-Sem Exam Ticket (D-305)', badge: 'Sep 19', run: () => { selectDate(D.meta.examDate); switchView('today'); } },
       { sec: 'Actions', label: 'Open Squad swimlanes (overlap view)', badge: '4 friends', run: () => switchView('squads') },
@@ -3227,6 +3266,10 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
   if (replayBtn) replayBtn.addEventListener('click', playIntroChoreography);
   const mobilePlayBtn = $('mobilePlayBtn');
   if (mobilePlayBtn) mobilePlayBtn.addEventListener('click', togglePlay);
+  const resetNowBtn = $('resetNowBtn');
+  if (resetNowBtn) resetNowBtn.addEventListener('click', resetToCurrentTime);
+  const squadResetNowBtn = $('squadResetNowBtn');
+  if (squadResetNowBtn) squadResetNowBtn.addEventListener('click', resetToCurrentTime);
   const mobileMoreBtn = $('mobileMoreBtn');
   if (mobileMoreBtn) mobileMoreBtn.addEventListener('click', openMoreSheet);
   const closeMoreBtn = $('closeMoreBtn');
@@ -3404,6 +3447,7 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
   mountHeroTilt();
   mountMagnetics();
   mountAmbientAndScroll();
+  syncNowResetButtons();
   $('squadOverlapBadge').textContent = computeSquadOverlaps(state.date, state.squadMinFree).length;
   const initNavBtn = document.querySelector('#railNavGroup .nav-btn.active');
   if (initNavBtn) moveNavIndicator(initNavBtn, true);
