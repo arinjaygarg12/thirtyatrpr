@@ -1685,6 +1685,7 @@ if (!window.gsap) {
       <div class="brand-tile" style="width:28px;height:28px;font-size:11.5px;border-radius:9px;">30</div>
       <strong class="mono" style="font-size:13px;">THIRTY<span style="color:var(--accent)">@</span>RPR</strong>
       <div style="margin-left:auto;display:flex;gap:6px;align-items:center;">
+        <button class="pill-btn" id="mobileThemeBtn">Paper</button>
         <button class="pill-btn" id="mobileCmdBtn" aria-label="Search">⌕</button>
         <button class="pill-btn" id="mobileMoreBtn" aria-label="Menu">⋯</button>
       </div>
@@ -1873,13 +1874,8 @@ if (!window.gsap) {
 <div class="mobile-sheet-backdrop" id="sheetBackdrop"></div>
 <div class="more-sheet" id="moreSheet" aria-label="Menu">
   <div class="more-sheet-head">
-    <span>Appearance &amp; tools</span>
+    <span>Preview tools</span>
     <button class="peek-close" id="closeMoreBtn" aria-label="Close">×</button>
-  </div>
-  <div class="theme-pills" role="group" aria-label="Theme" style="margin-bottom:12px;">
-    <button class="theme-pill active" data-theme-set="clay">Clay</button>
-    <button class="theme-pill" data-theme-set="paper">Paper</button>
-    <button class="theme-pill" data-theme-set="graphite">Term</button>
   </div>
   <div class="more-sheet-row">
     <button class="more-sheet-btn" id="sheetExamBtn"><span>✦ Exam Ticket preview</span><small>Sep 19</small></button>
@@ -3006,6 +3002,9 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
     const apply = () => {
       document.body.setAttribute('data-theme', t);
       document.querySelectorAll('[data-theme-set]').forEach(b => b.classList.toggle('active', b.dataset.themeSet === t));
+      const labels = { clay: 'Paper', paper: 'Term', graphite: 'Clay' };
+      const mt = $('mobileThemeBtn');
+      if (mt) mt.textContent = labels[t];
       toast('Theme: ' + t[0].toUpperCase() + t.slice(1));
     };
     const wipeColors = { clay: '#161013', paper: '#f6f1eb', graphite: '#111317' };
@@ -3212,6 +3211,10 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
   }
   document.querySelectorAll('[data-view]').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
   document.querySelectorAll('[data-theme-set]').forEach(btn => btn.addEventListener('click', (e) => setTheme(btn.dataset.themeSet, e)));
+  $('mobileThemeBtn').addEventListener('click', (e) => {
+    const order = ['clay', 'paper', 'graphite'];
+    setTheme(order[(order.indexOf(state.theme) + 1) % order.length], e);
+  });
   const replayBtn = $('replayIntroBtn');
   if (replayBtn) replayBtn.addEventListener('click', playIntroChoreography);
   const mobilePlayBtn = $('mobilePlayBtn');
