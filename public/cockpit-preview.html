@@ -1463,61 +1463,134 @@ if (!window.gsap) {
     .bento { grid-template-columns: minmax(0, 1fr); }
     .week-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
+  /* Mobile-only compact icon helpers (hidden on desktop) */
+  .mobile-play-mini { display: none; }
+  .ctx-chevron { display: none; font-size: 11px; color: var(--ink-faint); transition: transform 0.25s; }
+  .card.ctx-open .ctx-chevron { transform: rotate(180deg); }
+  .mobile-sheet-backdrop {
+    position: fixed; inset: 0; background: rgba(8,6,8,0.52);
+    backdrop-filter: blur(6px); z-index: 90; display: none;
+  }
+  .mobile-sheet-backdrop.open { display: block; }
+  .more-sheet {
+    position: fixed; left: 12px; right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    background: var(--surface-solid); border: 1px solid var(--border-strong);
+    border-radius: 22px; padding: 16px;
+    box-shadow: var(--shadow-pop); z-index: 95; display: none;
+  }
+  .more-sheet.open { display: block; }
+  .more-sheet-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px; font-weight: 700; font-size: 14px;
+  }
+  .more-sheet-row { display: flex; flex-direction: column; gap: 8px; }
+  .more-sheet-btn {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; padding: 11px 13px; border-radius: 13px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    font-size: 13px; font-weight: 600; color: var(--ink);
+  }
+  .more-sheet-btn small { font-family: var(--font-mono); font-size: 10px; color: var(--ink-faint); font-weight: 500; }
+
   @media (max-width: 860px) {
     .app-shell { grid-template-columns: minmax(0, 1fr); }
     .rail { display: none; }
-    .mobile-top-brand { display: flex; }
+    .mobile-top-brand { display: flex; margin-bottom: 0; }
+    .mobile-top-brand .pill-btn { padding: 6px 10px; font-size: 12px; border-radius: 11px; }
     .mobile-nav { display: grid; }
     .main {
-      padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(100px + env(safe-area-inset-bottom, 0px));
-      gap: 13px;
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 12px calc(92px + env(safe-area-inset-bottom, 0px));
+      gap: 10px;
     }
-    .card { padding: 14px 13px; border-radius: 18px; }
-    .hero-card { padding: 15px 15px; border-radius: 18px; }
-    #heroContent { min-height: 174px; }
-    .hero-grid { grid-template-columns: auto minmax(0, 1fr); gap: 13px; }
-    .ring-box, .ring-box svg { width: 66px; height: 66px; }
-    .ring-center strong { font-size: 12px; }
-    .ring-center span { font-size: 9px; }
-    .hero-title { font-size: 20px; min-height: 2.24em; }
-    .hero-sub { font-size: 12px; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .hero-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; min-height: 33px; }
-    .hero-chips::-webkit-scrollbar { display: none; }
-    .hero-scrubber-bar { margin-top: 10px; padding-top: 10px; }
-    #timeRange { height: 36px; padding: 15px 0; }
-    #timeRange::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -10px; }
-    #timeRange::-moz-range-thumb { width: 26px; height: 26px; }
-    .hero-right {
-      grid-column: 1 / -1; min-width: 0; flex-direction: row;
-      justify-content: space-between; align-items: center; width: 100%;
-      border-top: 1px dashed var(--border); padding-top: 10px;
+    .topbar { gap: 0; }
+    .top-actions { display: none; }
+    .date-strip { width: 100%; gap: 6px; padding: 1px 0; }
+    .date-pill { min-width: 44px; padding: 6px 8px; border-radius: 11px; }
+    .date-pill .d-mon { display: none; }
+    .date-pill .d-num { font-size: 13px; margin-top: 0; }
+
+    .card { padding: 13px 13px; border-radius: 16px; }
+    .card-head { margin-bottom: 10px; }
+    .card-title { font-size: 16.5px; }
+    #timelineMeta { display: none; }
+
+    /* Ultra-calm compact Now card on mobile */
+    .hero-card { padding: 13px 14px; border-radius: 18px; }
+    #heroContent { min-height: 60px; }
+    .hero-grid { grid-template-columns: auto minmax(0, 1fr) auto; gap: 11px; align-items: center; }
+    .ring-box, .ring-box svg { width: 54px; height: 54px; }
+    .ring-center strong { font-size: 10.5px; }
+    .ring-center span { font-size: 8px; margin-top: 2px; }
+    .hero-eyebrow { font-size: 9.5px; margin-bottom: 3px; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hero-eyebrow .hero-date-txt { display: none; }
+    .hero-title {
+      font-size: 17px; line-height: 1.15; min-height: 1.15em;
+      display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
     }
-    .sim-clock { font-size: 20px; }
-    .next-teaser { text-align: right; }
-    .exam-ticket { grid-template-columns: minmax(0, 1fr); border-left: none; padding-left: 0; border-top: 4px solid var(--warn); padding-top: 12px; }
-    .ticket-stub { border-left: none; padding-left: 0; border-top: 2px dashed var(--border-strong); padding-top: 12px; text-align: left; }
-    .ticket-seat { font-size: 30px; }
+    .hero-sub { font-size: 11.5px; margin-top: 2px; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hero-chips { display: none; }
+    .hero-right { min-width: 0; gap: 2px; border-top: none; padding-top: 0; width: auto; flex-direction: column; align-items: flex-end; }
+    .sim-clock { font-size: 14px; }
+    .next-teaser { display: none; }
+    .hero-scrubber-bar { margin-top: 9px; padding-top: 8px; gap: 8px; }
+    .hero-scrubber-bar label { display: none; }
+    .mobile-play-mini {
+      display: grid; place-items: center;
+      width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0;
+      background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700;
+    }
+    .mobile-play-mini.playing { background: var(--danger); color: #fff; }
+    #timeRange { height: 32px; padding: 13px 0; }
+    #timeRange::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -9px; }
+    #timeRange::-moz-range-thumb { width: 24px; height: 24px; }
+
+    .exam-ticket { grid-template-columns: minmax(0, 1fr); border-left: none; padding-left: 0; border-top: 4px solid var(--warn); padding-top: 10px; }
+    .ticket-stub { border-left: none; padding-left: 0; border-top: 2px dashed var(--border-strong); padding-top: 10px; text-align: left; }
+    .ticket-seat { font-size: 28px; }
+
+    /* Clean airy mobile List cards & tighter optional Timeline */
+    .tl-outer.list-mode .tl-canvas { gap: 7px; }
+    .tl-outer.list-mode .tl-block { padding: 10px 12px 10px 14px; border-radius: 13px; }
+    .tl-outer.list-mode .tl-title { white-space: normal; line-height: 1.25; }
+    .tl-outer.list-mode .tl-meta { margin-top: 4px; }
+    .tl-outer.list-mode .tl-gap { padding: 7px 11px; min-height: 34px; border-radius: 11px; }
     .tl-canvas { margin-left: 44px; }
     .tl-hour-label { left: -44px; width: 38px; font-size: 9.5px; }
     .now-line { left: -44px; }
     .now-handle { padding: 5px 8px; font-size: 10px; }
     .tl-block { padding: 7px 9px 7px 11px; border-radius: 12px; }
     .tl-block-top { flex-wrap: wrap; row-gap: 1px; }
-    .tl-title { font-size: 12px; }
-    .tl-time { font-size: 9.5px; }
+    .tl-title { font-size: 12.5px; }
+    .tl-time { font-size: 10px; }
     .tl-meta { gap: 5px; font-size: 10.5px; }
     .tl-gap { padding: 0 9px; font-size: 10.5px; }
     .tl-gap .gap-cta { font-size: 9.5px; padding: 2px 7px; }
     .mini-tag, .status-pill, .overlap-tag, .lane-block span { font-size: 9.5px; }
+
+    /* Mobile bottom-sheet style for inline peek drawer */
+    #peekDrawer.sheet-open, #squadPeek.sheet-open {
+      position: fixed; left: 10px; right: 10px;
+      bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+      margin: 0; z-index: 96; max-height: 76vh; overflow-y: auto;
+      background: var(--surface-solid); box-shadow: var(--shadow-pop);
+      border-radius: 20px; padding: 16px;
+    }
+
+    /* Collapsible 1-line mobile context cards (Mess / Kaizen / Pulse) */
+    .context-stack { gap: 9px; }
+    .context-stack .card .card-head { margin-bottom: 0; cursor: pointer; }
+    .ctx-chevron { display: inline-block; }
+    .context-stack .card:not(.ctx-open) .ctx-body { display: none; }
+    .context-stack .card.ctx-open .card-head { margin-bottom: 10px; }
+
     .squad-swipe-hint { display: block; }
     .week-grid { grid-template-columns: minmax(0, 1fr); }
     .rooms-grid, .courses-grid { grid-template-columns: minmax(0, 1fr); }
-    .toast { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
-    .top-actions { margin-left: 0; width: 100%; justify-content: flex-start; }
-    .date-pill { min-width: 46px; padding: 6px 8px; }
+    .toast { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
     .aurora-orb { filter: blur(46px); }
-    #auroraA { width: 240px; height: 240px; }
-    #auroraB { width: 280px; height: 280px; }
+    #auroraA { width: 220px; height: 220px; }
+    #auroraB { width: 260px; height: 260px; }
     .cmd-backdrop { padding: 6vh 12px 24px; }
     .cmd-list { max-height: 55vh; }
   }
@@ -1609,12 +1682,11 @@ if (!window.gsap) {
   <!-- ===== MAIN WORKSPACE ===== -->
   <main class="main">
     <div class="mobile-top-brand">
-      <div class="brand-tile" style="width:30px;height:30px;font-size:12px;">30</div>
+      <div class="brand-tile" style="width:28px;height:28px;font-size:11.5px;border-radius:9px;">30</div>
       <strong class="mono" style="font-size:13px;">THIRTY<span style="color:var(--accent)">@</span>RPR</strong>
       <div style="margin-left:auto;display:flex;gap:6px;align-items:center;">
-        <button class="pill-btn" id="mobileReplayBtn" aria-label="Replay intro" title="Replay GSAP intro">↻</button>
-        <button class="pill-btn" id="mobileThemeBtn">Paper</button>
         <button class="pill-btn" id="mobileCmdBtn" aria-label="Search">⌕</button>
+        <button class="pill-btn" id="mobileMoreBtn" aria-label="Menu">⋯</button>
       </div>
     </div>
 
@@ -1642,6 +1714,7 @@ if (!window.gsap) {
             <input type="range" id="timeRange" min="450" max="1290" step="5" value="675">
             <span class="mono" style="font-size:10px;color:var(--ink-faint);">9:30p</span>
           </div>
+          <button class="mobile-play-mini" id="mobilePlayBtn" aria-label="Play full day">▶</button>
         </div>
       </div>
     </section>
@@ -1669,34 +1742,47 @@ if (!window.gsap) {
         </div>
 
         <aside class="context-stack">
-          <div class="card" id="messCard">
-            <div class="card-head" style="margin-bottom:10px;">
+          <div class="card" id="messCard" data-ctx-card>
+            <div class="card-head" data-ctx-toggle>
               <h3 class="card-title"><span class="prompt">$</span> mess menu</h3>
-              <span class="card-meta" id="messActiveLabel">auto-synced</span>
+              <span style="display:flex;align-items:center;gap:7px;">
+                <span class="card-meta" id="messActiveLabel">auto-synced</span>
+                <span class="ctx-chevron">▾</span>
+              </span>
             </div>
-            <div id="messBody"></div>
+            <div class="ctx-body" id="messBody"></div>
           </div>
 
-          <div class="card kz-card">
-            <div class="card-head" style="margin-bottom:4px;">
+          <div class="card kz-card" id="kaizenCard" data-ctx-card>
+            <div class="card-head" data-ctx-toggle>
               <span class="kz-head-grad">kaizen · self-study</span>
-              <span class="mono" style="font-size:11px;color:var(--ink-soft);" id="kzMinsLabel">0 / 120 min</span>
+              <span style="display:flex;align-items:center;gap:7px;">
+                <span class="mono" style="font-size:11px;color:var(--ink-soft);" id="kzMinsLabel">0 / 120 min</span>
+                <span class="ctx-chevron">▾</span>
+              </span>
             </div>
-            <div style="font-size:12px;color:var(--ink-soft);" id="kzDesc">Tap any hatched free gap on the timeline to drop a focus block right into your day.</div>
-            <div class="kz-bar-track"><div class="kz-bar-fill" id="kzBarFill"></div></div>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <button class="pill-btn primary" id="quickKaizenBtn" style="font-size:11px;padding:6px 11px;">+ Auto-fit 1h block</button>
-              <button class="pill-btn" id="clearKaizenBtn" style="font-size:11px;padding:6px 11px;display:none;">Remove</button>
+            <div class="ctx-body">
+              <div style="font-size:12px;color:var(--ink-soft);" id="kzDesc">Tap any hatched free gap on the timeline to drop a focus block right into your day.</div>
+              <div class="kz-bar-track"><div class="kz-bar-fill" id="kzBarFill"></div></div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <button class="pill-btn primary" id="quickKaizenBtn" style="font-size:11px;padding:6px 11px;">+ Auto-fit 1h block</button>
+                <button class="pill-btn" id="clearKaizenBtn" style="font-size:11px;padding:6px 11px;display:none;">Remove</button>
+              </div>
             </div>
           </div>
 
-          <div class="card">
-            <div class="card-head" style="margin-bottom:8px;">
+          <div class="card" id="pulseCard" data-ctx-card>
+            <div class="card-head" data-ctx-toggle>
               <h3 class="card-title"><span class="prompt">$</span> semester pulse</h3>
-              <span class="card-meta">103 real days</span>
+              <span style="display:flex;align-items:center;gap:7px;">
+                <span class="card-meta">103 days</span>
+                <span class="ctx-chevron">▾</span>
+              </span>
             </div>
-            <div class="heat-grid" id="heatGrid"></div>
-            <div class="heat-tooltip" id="heatTip">hover a square to inspect that day</div>
+            <div class="ctx-body">
+              <div class="heat-grid" id="heatGrid"></div>
+              <div class="heat-tooltip" id="heatTip">hover a square to inspect that day</div>
+            </div>
           </div>
         </aside>
       </div>
@@ -1783,6 +1869,24 @@ if (!window.gsap) {
   </button>
 </nav>
 
+<!-- Mobile sheet backdrop + More sheet -->
+<div class="mobile-sheet-backdrop" id="sheetBackdrop"></div>
+<div class="more-sheet" id="moreSheet" aria-label="Menu">
+  <div class="more-sheet-head">
+    <span>Appearance &amp; tools</span>
+    <button class="peek-close" id="closeMoreBtn" aria-label="Close">×</button>
+  </div>
+  <div class="theme-pills" role="group" aria-label="Theme" style="margin-bottom:12px;">
+    <button class="theme-pill active" data-theme-set="clay">Clay</button>
+    <button class="theme-pill" data-theme-set="paper">Paper</button>
+    <button class="theme-pill" data-theme-set="graphite">Term</button>
+  </div>
+  <div class="more-sheet-row">
+    <button class="more-sheet-btn" id="sheetExamBtn"><span>✦ Exam Ticket preview</span><small>Sep 19</small></button>
+    <button class="more-sheet-btn" id="sheetReplayBtn"><span>↻ Replay intro animation</span><small id="sheetGsapTag">GSAP</small></button>
+  </div>
+</div>
+
 <!-- COMMAND PALETTE -->
 <div class="cmd-backdrop" id="cmdBackdrop">
   <div class="cmd-box" id="cmdBox">
@@ -1830,11 +1934,12 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
   const SQUAD_END = 1260;  // 9:00 PM
   const ME = D.students[0].entry;
 
+  const isPhone = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
   const state = {
     view: 'today',
     date: D.meta.defaultDate,     // '2026-11-09'
     nowMin: D.meta.defaultNowMin, // 675 = 11:15 AM
-    layout: 'timeline',           // 'timeline' | 'list'
+    layout: isPhone ? 'list' : 'timeline', // calm List-first on phones, spatial Timeline on desktop!
     theme: 'clay',
     playing: false,
     playTween: null,
@@ -1849,7 +1954,7 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
     cmdResults: [],
     scrubberDrag: null,
     isScrubbing: false,
-    mockMovedSet: new Set(['2026-11-09|MA101']) // subtle demo badge showing live BR edit affordance
+    mockMovedSet: new Set(['2026-11-09|MA101']) // subtle demo badge showing live room update affordance
   };
 
   // ================= HELPERS =================
@@ -2055,7 +2160,7 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
       return '<button class="date-pill' + (iso === state.date ? ' active' : '') + (isExam ? ' exam-pill' : '') + '" data-iso="' + iso + '">' +
         '<span class="d-dow">' + info.dowShort + '</span>' +
         '<span class="d-num">' + parseInt(num, 10) + (isExam ? '·E' : '') + '</span>' +
-        '<span class="d-dow" style="font-size:8px;">' + mon + '</span></button>';
+        '<span class="d-dow d-mon" style="font-size:8px;">' + mon + '</span></button>';
     }).join('');
     strip.querySelectorAll('.date-pill').forEach(btn => {
       btn.addEventListener('click', () => selectDate(btn.dataset.iso));
@@ -2146,7 +2251,7 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
         ? '<span class="hero-action-chip ok">👥 ' + same.map(s => s.short).join(', ') + ' also here</span>'
         : '<span class="hero-action-chip">👤 Solo from your squad</span>';
       if (state.mockMovedSet.has(state.date + '|' + active.base)) {
-        chips += '<span class="hero-action-chip" style="border-color:var(--warn);color:var(--warn);">↻ BR Live Edit: SRC-106</span>';
+        chips += '<span class="hero-action-chip" style="border-color:var(--warn);color:var(--warn);">↻ Moved: SRC-106</span>';
       }
       chips += '<button class="hero-action-chip" id="heroPeekBtn">Inspect details →</button>';
     } else if (next) {
@@ -2177,7 +2282,7 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
           '<div class="ring-center"><strong id="heroRingVal">' + ringVal + '</strong><span>' + ringLabel + '</span></div>' +
         '</div>' +
         '<div style="min-width:0;">' +
-          '<div class="hero-eyebrow"><span class="status-pill ' + pillCls + '">' + pillTxt + '</span> ' + esc(dayObj.dow) + ', ' + esc(dayObj.label) + ' · ' + done + '/' + total + ' done</div>' +
+          '<div class="hero-eyebrow"><span class="status-pill ' + pillCls + '">' + pillTxt + '</span> <span class="hero-date-txt">' + esc(dayObj.dow) + ', ' + esc(dayObj.label) + ' · ' + done + '/' + total + ' done</span></div>' +
           '<h1 class="hero-title">' + splitWordsHtml(title) + '</h1>' +
           '<div class="hero-sub">' + sub + '</div>' +
           '<div class="hero-chips">' + chips + '</div>' +
@@ -2305,7 +2410,7 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
           '<div class="tl-meta">' +
             (it.venueShort ? '<span>@ ' + esc(it.venueShort) + '</span>' : '') +
             (past ? '<span class="mini-tag done-check">✓ done</span>' : '') +
-            (moved ? '<span class="mini-tag live-edit">↻ BR moved</span>' : '') +
+            (moved ? '<span class="mini-tag live-edit">↻ Moved</span>' : '') +
             (same.length ? '<span class="mini-tag squad-hit">👥 ' + same.map(s => s.short).join(', ') + '</span>' : '') +
             (it.isKaizen ? '<span class="mini-tag" style="background:rgba(244,114,182,.22);color:#fbcfe8;">focus block</span>' : '') +
           '</div>' +
@@ -2445,13 +2550,12 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
         '<div class="peek-stat"><small>Venue</small><strong>' + esc(it.venueShort || 'TBA') + '</strong><span style="font-size:10.5px;color:var(--ink-faint);">' + esc(it.venueDesc || it.venue || 'Campus hall') + '</span></div>' +
         '<div class="peek-stat"><small>Instructor</small><strong>' + esc(it.instructor || 'Faculty') + '</strong><span style="font-size:10.5px;color:var(--ink-faint);">' + (it.category ? esc(it.category) : 'Core / Elective') + '</span></div>' +
         '<div class="peek-stat"><small>Squad Overlap</small><strong>' + (same.length ? same.map(s => s.short).join(', ') : 'Solo session') + '</strong><span style="font-size:10.5px;color:var(--ink-faint);">' + (same.length ? 'in the same slot' : 'others have different courses') + '</span></div>' +
-        '<div class="peek-stat"><small>Room Status</small><strong>' + (rmStat ? (rmStat.free ? 'Free right now' : 'Occupied') : (isMoved ? 'Relocated by BR' : 'Scheduled')) + '</strong><span style="font-size:10.5px;color:var(--ink-faint);">at ' + fmtTime(state.nowMin) + '</span></div>' +
+        '<div class="peek-stat"><small>Room Status</small><strong>' + (rmStat ? (rmStat.free ? 'Free right now' : 'Occupied') : (isMoved ? 'Room updated' : 'Scheduled')) + '</strong><span style="font-size:10.5px;color:var(--ink-faint);">at ' + fmtTime(state.nowMin) + '</span></div>' +
       '</div>' +
       '<div class="peek-actions">' +
         (it.isKaizen
           ? '<button class="pill-btn" id="removeKzOneBtn">Remove this Kaizen block</button>'
           : '<button class="pill-btn primary" id="jumpToBlockTimeBtn">Jump laser to ' + fmtTime(it.sMin) + '</button>' +
-            '<button class="pill-btn" id="toggleBrDemoBtn">' + (isMoved ? 'Clear simulated BR badge' : 'Simulate BR room edit') + '</button>' +
             '<button class="pill-btn" id="peekOpenSquadBtn">Compare on Squads →</button>') +
       '</div>';
 
@@ -2464,14 +2568,8 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
     });
     const jBtn = $('jumpToBlockTimeBtn');
     if (jBtn) jBtn.addEventListener('click', () => animateScrubTo(it.sMin + 10));
-    const brBtn = $('toggleBrDemoBtn');
-    if (brBtn) brBtn.addEventListener('click', () => {
-      const k = state.date + '|' + it.base;
-      if (state.mockMovedSet.has(k)) state.mockMovedSet.delete(k); else state.mockMovedSet.add(k);
-      renderTimeline(false); renderHero(); openBlockPeek(it); toast(state.mockMovedSet.has(k) ? 'Simulated live BR edit badge on' : 'Badge cleared');
-    });
     const sqBtn = $('peekOpenSquadBtn');
-    if (sqBtn) sqBtn.addEventListener('click', () => switchView('squads'));
+    if (sqBtn) sqBtn.addEventListener('click', () => { closeDrawer(drawer); switchView('squads'); });
   }
 
   function openGapPeek(sMin, eMin) {
@@ -2514,15 +2612,41 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
   }
 
   function animateDrawerOpen(drawer) {
+    const mobileSheet = window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
+    if (mobileSheet) {
+      drawer.classList.add('sheet-open');
+      $('sheetBackdrop').classList.add('open');
+      if (hasGSAP) gsap.fromTo(drawer, { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.36, ease: 'expo.out' });
+      return;
+    }
     if (hasGSAP) {
       gsap.fromTo(drawer, { opacity: 0, y: 10, scale: 0.985 }, { opacity: 1, y: 0, scale: 1, duration: 0.34, ease: 'power3.out' });
     }
     drawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   function closeDrawer(drawer) {
+    const finish = () => {
+      drawer.classList.remove('sheet-open');
+      drawer.innerHTML = '';
+      if (hasGSAP) gsap.set(drawer, { clearProps: 'all' });
+      if (!document.querySelector('.more-sheet.open, .sheet-open')) $('sheetBackdrop').classList.remove('open');
+    };
     if (hasGSAP) {
-      gsap.to(drawer, { opacity: 0, y: 6, duration: 0.18, onComplete: () => { drawer.innerHTML = ''; gsap.set(drawer, { clearProps: 'all' }); } });
-    } else drawer.innerHTML = '';
+      gsap.to(drawer, { opacity: 0, y: 18, duration: 0.2, onComplete: finish });
+    } else finish();
+  }
+  function openMoreSheet() {
+    $('sheetBackdrop').classList.add('open');
+    $('moreSheet').classList.add('open');
+    const tag = $('sheetGsapTag');
+    if (tag) tag.textContent = hasGSAP ? ('GSAP ' + (gsap.version || '3.12')) : 'offline';
+    if (hasGSAP) gsap.fromTo('#moreSheet', { y: 44, opacity: 0 }, { y: 0, opacity: 1, duration: 0.34, ease: 'expo.out' });
+  }
+  function closeAllSheets() {
+    const more = $('moreSheet');
+    if (more) more.classList.remove('open');
+    document.querySelectorAll('.sheet-open').forEach(el => { el.classList.remove('sheet-open'); el.innerHTML = ''; if (hasGSAP) gsap.set(el, { clearProps: 'all' }); });
+    $('sheetBackdrop').classList.remove('open');
   }
 
   // ================= KAIZEN =================
@@ -2882,8 +3006,6 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
     const apply = () => {
       document.body.setAttribute('data-theme', t);
       document.querySelectorAll('[data-theme-set]').forEach(b => b.classList.toggle('active', b.dataset.themeSet === t));
-      const labels = { clay: 'Paper', paper: 'Term', graphite: 'Clay' };
-      $('mobileThemeBtn').textContent = labels[t];
       toast('Theme: ' + t[0].toUpperCase() + t.slice(1));
     };
     const wipeColors = { clay: '#161013', paper: '#f6f1eb', graphite: '#111317' };
@@ -2925,6 +3047,8 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
     const btn = $('playDayBtn');
     btn.textContent = '⏸ Pause';
     btn.classList.remove('primary'); btn.classList.add('playing');
+    const mp = $('mobilePlayBtn');
+    if (mp) { mp.textContent = '⏸'; mp.classList.add('playing'); }
     if (state.nowMin >= TL_END - 20) state.nowMin = TL_START;
     const obj = { m: state.nowMin };
     state.playTween = gsap.to(obj, {
@@ -2941,6 +3065,8 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
     const btn = $('playDayBtn');
     btn.textContent = '▶ Play Day';
     btn.classList.add('primary'); btn.classList.remove('playing');
+    const mp = $('mobilePlayBtn');
+    if (mp) { mp.textContent = '▶'; mp.classList.remove('playing'); }
   }
 
   // ================= COMMAND PALETTE =================
@@ -3086,14 +3212,40 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
   }
   document.querySelectorAll('[data-view]').forEach(btn => btn.addEventListener('click', () => switchView(btn.dataset.view)));
   document.querySelectorAll('[data-theme-set]').forEach(btn => btn.addEventListener('click', (e) => setTheme(btn.dataset.themeSet, e)));
-  $('mobileThemeBtn').addEventListener('click', (e) => {
-    const order = ['clay', 'paper', 'graphite'];
-    setTheme(order[(order.indexOf(state.theme) + 1) % order.length], e);
-  });
   const replayBtn = $('replayIntroBtn');
   if (replayBtn) replayBtn.addEventListener('click', playIntroChoreography);
-  const mobileReplayBtn = $('mobileReplayBtn');
-  if (mobileReplayBtn) mobileReplayBtn.addEventListener('click', playIntroChoreography);
+  const mobilePlayBtn = $('mobilePlayBtn');
+  if (mobilePlayBtn) mobilePlayBtn.addEventListener('click', togglePlay);
+  const mobileMoreBtn = $('mobileMoreBtn');
+  if (mobileMoreBtn) mobileMoreBtn.addEventListener('click', openMoreSheet);
+  const closeMoreBtn = $('closeMoreBtn');
+  if (closeMoreBtn) closeMoreBtn.addEventListener('click', closeAllSheets);
+  $('sheetBackdrop').addEventListener('click', closeAllSheets);
+  $('sheetExamBtn').addEventListener('click', () => { closeAllSheets(); selectDate(state.date === D.meta.examDate ? D.meta.defaultDate : D.meta.examDate); });
+  $('sheetReplayBtn').addEventListener('click', () => { closeAllSheets(); playIntroChoreography(); });
+  // Collapsible context cards on mobile (tap card header to expand/collapse)
+  document.querySelectorAll('[data-ctx-toggle]').forEach(head => {
+    head.addEventListener('click', () => {
+      if (!window.matchMedia || !window.matchMedia('(max-width: 860px)').matches) return;
+      const card = head.closest('[data-ctx-card]');
+      if (!card) return;
+      card.classList.toggle('ctx-open');
+      if (hasGSAP && card.classList.contains('ctx-open')) {
+        const b = card.querySelector('.ctx-body');
+        if (b) gsap.fromTo(b, { opacity: 0, y: -6 }, { opacity: 1, y: 0, duration: 0.28, ease: 'power2.out' });
+      }
+    });
+  });
+  // Allow tapping mobile Now card to peek current session
+  $('heroContent').addEventListener('click', (e) => {
+    if (e.target.closest('button')) return;
+    if (state.date === D.meta.examDate) return;
+    const items = itemsFor(ME, state.date);
+    const active = items.find(it => state.nowMin >= it.sMin && state.nowMin < it.eMin);
+    const next = items.find(it => it.sMin > state.nowMin);
+    if (active) openBlockPeek(active);
+    else if (next) openGapPeek(state.nowMin, next.sMin);
+  });
   $('examDemoBtn').addEventListener('click', () => {
     selectDate(state.date === D.meta.examDate ? D.meta.defaultDate : D.meta.examDate);
   });
@@ -3178,6 +3330,8 @@ const PREVIEW_DATA = {"meta":{"defaultDate":"2026-11-09","defaultNowMin":675,"ex
   });
 
   // ================= BOOT CHOREOGRAPHY =================
+  // Sync List/Timeline segmented pill with initial state (List-first on mobile)
+  $('layoutToggle').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.layout === state.layout));
   renderDateStrip();
   renderHero();
   renderTimeline(false);
