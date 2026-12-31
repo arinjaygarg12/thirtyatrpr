@@ -27,13 +27,13 @@
 })();
 </script>
 <script>
-// Fast path for the live BR Tools edits: one plain REST read of the (publicly readable) scheduleOverlay
-// collection, started before anything else loads — no Firebase SDK, no streaming handshake. app3.js uses it
+// Fast path for the live BR Tools edits: one plain REST read of /scheduleNow/now, the single document that holds every
+// change (one database read, however many changes there are), started before anything else loads — no Firebase SDK, no streaming handshake. app3.js uses it
 // if it lands before the SDK listener (live_overlay_bridge.js), which then takes over for live updates.
 window.__overlayFast = (function(){
   if(!window.fetch || !window.Promise) return null;
-  var base = 'https://firestore.googleapis.com/v1/projects/thirtyatrpr/databases/(default)/documents/scheduleOverlay' +
-    '?pageSize=300&key=' + atob('QUl6YVN5QWhCVHNmdVV6X0htc1FJMGl5blVQRVhhbGdTbEJ0c1p3');
+  var base = 'https://firestore.googleapis.com/v1/projects/thirtyatrpr/databases/(default)/documents/scheduleNow/now' +
+    '?key=' + atob('QUl6YVN5QWhCVHNmdVV6X0htc1FJMGl5blVQRVhhbGdTbEJ0c1p3');
   function val(v){
     if(!v || 'nullValue' in v) return null;
     if('stringValue' in v) return v.stringValue;
@@ -45,26 +45,19 @@ window.__overlayFast = (function(){
     if('mapValue' in v){ var o = {}, f = v.mapValue.fields || {}; for(var k in f) o[k] = val(f[k]); return o; }
     return null;
   }
-  function page(token, acc){
-    return fetch(base + (token ? '&pageToken=' + encodeURIComponent(token) : ''), { cache: 'no-store' })
-      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function(j){
-        (j.documents || []).forEach(function(d){
-          var doc = val({ mapValue: { fields: d.fields || {} } });
-          doc.id = d.name.split('/').pop();
-          acc.push(doc);
-        });
-        return j.nextPageToken ? page(j.nextPageToken, acc) : acc;
-      });
-  }
-  return page(null, []).catch(function(){ return null; });
+  function ask(){ return fetch(base, { cache: 'no-store' })
+    .then(function(r){ if(r.status === 404) return {}; if(!r.ok) throw new Error(r.status); return r.json(); })   // 404: no change made yet
+    .then(function(d){ var all = val({ mapValue: { fields: d.fields || {} } }).docs || {}; return Object.keys(all).map(function(id){ return Object.assign({}, all[id], { id: id }); }); })
+    .catch(function(){ return null; }); }
+  window.__overlayAsk = ask;   // the home page asks again after a lost connection
+  return ask();
 })();
 </script>
 <meta name="description" content="THIRTY@RPR — 2026-2030 batch portal: your days, classes &amp; mess timings in one place.">
 <meta name="theme-color" content="#171114">
-<link rel="icon" type="image/png" sizes="64x64" href="/icons/v4/favicon-64.png">
-<link rel="icon" type="image/png" sizes="192x192" href="/icons/v4/icon-192.png">
-<link rel="apple-touch-icon" href="/icons/v4/apple-touch-180.png">
+<link rel="icon" type="image/png" sizes="64x64" href="/icons/v5/tab-64.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/v5/tab-192.png">
+<link rel="apple-touch-icon" href="/icons/v5/apple-touch-180.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <script>
 // Chrome on a Mac installs the maskable icon as it is, and macOS then puts that full-bleed square on a white plate.
@@ -77,7 +70,7 @@ if(/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints < 2) documen
 <meta name="apple-mobile-web-app-title" content="THIRTY@RPR">
 <meta property="og:title" content="THIRTY@RPR">
 <meta property="og:description" content="2026-2030 batch portal: your days, classes &amp; mess timings in one place.">
-<meta property="og:image" content="/icons/v4/icon-512.png">
+<meta property="og:image" content="/icons/v5/icon-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..800;1,6..96,400..800&display=swap" media="print" onload="this.media='all'">

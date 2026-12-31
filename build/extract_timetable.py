@@ -2,8 +2,7 @@ import openpyxl, json, re
 from openpyxl.utils import get_column_letter
 
 # Source: official "SEE Time Table for B.Tech. Batch 2026 Semester -1st.xlsx" (Academic Section, 3 Aug 2026)
-wb = openpyxl.load_workbook('sources/timetables/SEE Time Table for B.Tech. Batch 2026 Semester -1st.xlsx', data_only=True)
-ws = wb['Time Table']
+SRC = 'sources/timetables/SEE Time Table for B.Tech. Batch 2026 Semester -1st.xlsx'
 legend = json.load(open('build/venue_legend.json'))
 
 def vnorm(code):
@@ -26,7 +25,7 @@ BRANCH_MAP = {
 BRANCH_TOKEN_RE = re.compile(r'^[A-Za-z]{2,4}$')
 
 VENUE_RE = re.compile(
-    r'^(SRC-?\d{3}|S-?\d{3}|S\d{3}|M[1-6]|EE-?(SH|\d)|ME-?(SH|\d)|CY-?(SH|\d)|CS-?(SH|\d)|'
+    r'^(SRC-?\d{3}|HGK-[ABC]-\d{3}|S-?\d{3}|S\d{3}|M[1-6]|EE-?(SH|\d)|ME-?(SH|\d)|CY-?(SH|\d)|CS-?(SH|\d)|'
     r'SENATE(\s*HALL)?|AUDI(TORIUM)?(\s*FOYER)?|SRC-?107|L/?P|LAB|AeroD|CYSH|EESH|MESH)$',
     re.I)
 
@@ -161,51 +160,57 @@ def parse_cell(text):
         'unknowns': unknowns,
     }
 
-DAY_BLOCKS = [
-    ('Monday', 4, 44),
-    ('Tuesday', 45, 77),
-    ('Wednesday', 78, 112),
-    ('Thursday', 113, 147),
-    ('Friday', 148, 178),
-]
+def main():
+    ws = openpyxl.load_workbook(SRC, data_only=True)['Time Table']
+    DAY_BLOCKS = [
+        ('Monday', 4, 44),
+        ('Tuesday', 45, 77),
+        ('Wednesday', 78, 112),
+        ('Thursday', 113, 147),
+        ('Friday', 148, 178),
+    ]
 
-UNIVERSAL_KEYWORDS = ['NCC/NSO/NSS', 'LIFE SKILL']
+    UNIVERSAL_KEYWORDS = ['NCC/NSO/NSS', 'LIFE SKILL']
 
-result = {}
-all_unknowns = {}
-for day, start, end in DAY_BLOCKS:
-    entries = []
-    for c in range(2, 14):  # B..M
-        if c == 7:  # G = lunch
-            continue
-        col = get_column_letter(c)
-        time_v = ws.cell(3, c).value
-        cat_v = ws.cell(start, c).value
-        for r in range(start+1, end+1):
-            v = ws.cell(r, c).value
-            if v in (None, ''):
+    result = {}
+    all_unknowns = {}
+    for day, start, end in DAY_BLOCKS:
+        entries = []
+        for c in range(2, 14):  # B..M
+            if c == 7:  # G = lunch
                 continue
-            parsed = parse_cell(v)
-            parsed['time'] = str(time_v).strip() if time_v else None
-            parsed['category'] = str(cat_v).strip() if cat_v else None
-            parsed['col'] = col
-            parsed['row'] = r
-            is_universal = any(k in parsed['raw'].upper().replace('  ',' ') or k in parsed['raw'] for k in UNIVERSAL_KEYWORDS) or any(k.upper() in parsed['raw'].upper() for k in UNIVERSAL_KEYWORDS)
-            parsed['universal'] = bool(is_universal)
-            entries.append(parsed)
-            if parsed['unknowns']:
-                for u in parsed['unknowns']:
-                    all_unknowns.setdefault(u, []).append(f'{day} {col}{r}')
-    result[day] = entries
+            col = get_column_letter(c)
+            time_v = ws.cell(3, c).value
+            cat_v = ws.cell(start, c).value
+            for r in range(start+1, end+1):
+                v = ws.cell(r, c).value
+                if v in (None, ''):
+                    continue
+                parsed = parse_cell(v)
+                parsed['time'] = str(time_v).strip() if time_v else None
+                parsed['category'] = str(cat_v).strip() if cat_v else None
+                parsed['col'] = col
+                parsed['row'] = r
+                is_universal = any(k in parsed['raw'].upper().replace('  ',' ') or k in parsed['raw'] for k in UNIVERSAL_KEYWORDS) or any(k.upper() in parsed['raw'].upper() for k in UNIVERSAL_KEYWORDS)
+                parsed['universal'] = bool(is_universal)
+                entries.append(parsed)
+                if parsed['unknowns']:
+                    for u in parsed['unknowns']:
+                        all_unknowns.setdefault(u, []).append(f'{day} {col}{r}')
+        result[day] = entries
 
-with open('build/timetable_parsed.json','w') as f:
-    json.dump(result, f, indent=1)
+    with open('build/timetable_parsed.json','w') as f:
+        json.dump(result, f, indent=1)
 
-print('UNKNOWN TOKENS:')
-for u, locs in all_unknowns.items():
-    print(repr(u), locs[:5])
+    print('UNKNOWN TOKENS:')
+    for u, locs in all_unknowns.items():
+        print(repr(u), locs[:5])
 
-# stats
-tot = sum(len(v) for v in result.values())
-tagged = sum(1 for v in result.values() for e in v if e['division'] or e['group'] or e['branch'] or e['roll'] or e['universal'])
-print(f'total cells: {tot}, confidently-tagged: {tagged}')
+    # stats
+    tot = sum(len(v) for v in result.values())
+    tagged = sum(1 for v in result.values() for e in v if e['division'] or e['group'] or e['branch'] or e['roll'] or e['universal'])
+    print(f'total cells: {tot}, confidently-tagged: {tagged}')
+
+# build/sheet_watch.py uses parse_cell on the live sheet
+if __name__ == '__main__':
+    main()

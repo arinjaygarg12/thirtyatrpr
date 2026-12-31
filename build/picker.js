@@ -1,10 +1,7 @@
-/* Cohort picker shared by /spectate and /br (spliced in after build/engine.js). Nothing to type:
-   every choice is a chip built from the data itself — divisions, groups, branches, branch-qualified
-   groups (only for the group labels two branches share), the finest entry ranges the timetable
-   actually uses, and "kinds" (HS/IKS sections, NSO, NSS, Life Skills slots, lab batches). A mode
-   switch decides what a tap does — Add (∪), Narrow (∩), Remove (−) — so "CSE ∩ HS110" or
-   "D1 − G2" are two taps, and the widen/narrow rows jump to the selection's supersets/subsets.
-   Exposes PICKER.mount(el, opts). */
+/* Whose day: the group chooser shared by /spectate and /br (spliced in after build/dayblocks.js). It asks one question with the groups as
+   big blocks: tap one and it folds to that name. "Add" puts more beside it. Everything rarer (divisions, branches, lab batches, HS sections,
+   keeping only some, a query of sets) waits under "More ways to choose". Every choice comes from the data itself.
+   Exposes PICKER.mount(el, opts): { universe, initial, ask, query, onChange }. */
 var PICKER = (function(){
 'use strict';
 var E = ENGINE;
@@ -14,10 +11,10 @@ function mount(el, opts){
   opts = opts || {};
   var universe = opts.universe || null;         // idxs a BR is limited to (their branch), or null
   var uniMask = universe ? E.maskOf(universe) : null;
-  var state = { ops: (opts.initial || []).slice(), mode: 'add', past: [], q: [], qCur: 0, qSearch: '' };   // qCur: cursor position in the query (0 = before the first piece)   // q: the set query being built (opts.query)
-  var openSections = { div: true, grp: true };
-  // Advanced mode (opts.query): the set-query builder instead of the chip sections; off by default, remembered per device
-  try { state.adv = !!opts.query && localStorage.getItem('thirtyatrpr_picker_adv') === '1'; } catch(e){ state.adv = false; }
+  var state = { ops: (opts.initial || []).slice(), mode: 'set', open: !(opts.initial || []).length, find: '', past: [], q: [], qCur: 0, qSearch: '' };   // qCur: cursor position in the query (0 = before the first piece)   // q: the set query being built (opts.query)
+  var openSections = {};
+  // Advanced mode (opts.query): the set-query builder instead of the chip sections; asked for each time
+  state.adv = false;
 
   function partOf(u){ return uniMask ? E.intersect(u.idxs, uniMask) : u.idxs; }
   function visible(u){ return partOf(u).length > 0; }
@@ -124,11 +121,12 @@ function mount(el, opts){
   }
   function apply(op, id){
     state.past.push(state.ops.slice());
-    if(op === 'set') state.ops = [{ op: 'add', id: id }];
+    if(op === 'set'){ state.ops = [{ op: 'add', id: id }]; state.open = false; state.find = ''; }
     else state.ops.push({ op: op, id: id });
     changed();
   }
-  function changed(){ render(); if(opts.onChange) opts.onChange(api.get()); }
+  function changed(){ paint(); if(opts.onChange) opts.onChange(api.get()); }
+  function paint(){ BLOCKS.morph(el, render); }
 
   function chip(u, selMask){
     var part = partOf(u);
@@ -140,14 +138,39 @@ function mount(el, opts){
       (u.level === 'kind' && u.sub ? ' <span class="sub">'+esc(u.sub)+'</span>' : '')+
       ' <span class="n">'+part.length+'</span></button>';
   }
-  function section(key, title, hint, units, selMask){
-    units = units.filter(visible);
-    if(!units.length) return '';
-    var open = !!openSections[key];
-    return '<details class="pk-sec" data-sec="'+key+'"'+(open ? ' open' : '')+'><summary>'+title+
-      (hint ? ' <span class="muted">'+hint+'</span>' : '')+'</summary><div class="chips">'+
-      units.map(function(u){ return chip(u, selMask); }).join('')+'</div></details>';
+  // The groups as blocks, each in the colour its cap has everywhere else here.
+  var CAPS = ['#ffd21f', '#ff8a1f', '#ea3f2e', '#f0559b', '#8a54d6', '#3b6fe0', '#38aef0', '#12a5a0', '#35b44a', '#a5d03a', '#d9d4f2', '#4a4a66'], LIGHT = [2, 4, 5, 11];
+  function big(u, i, selMask){
+    var part = partOf(u), n = part.filter(function(x){ return selMask[x]; }).length, g = /^G(\d+)$/.exec(E.ROSTER[part[0]].academicGroup || ''), one = u.level === 'group' || u.level === 'bgroup', k = one && g ? (+g[1] - 1) % 12 : -1;
+    var name = universe && u.level !== 'all' && one ? E.ROSTER[part[0]].academicGroup : u.label, say = universe ? '' : u.level === 'group' ? u.sub : '';
+    return '<button class="wb-block' + (one ? '' : ' wide') + (n && n === part.length ? ' on' : n ? ' part' : '') + '" data-unit="' + u.id + '" style="--i:' + i + ';--c:' + (k < 0 ? '#46558f' : CAPS[k]) + ';--tk:' + (k < 0 || LIGHT.indexOf(k) >= 0 ? '#fff' : '#1c1b3a') + '"><b>' + esc(name) + '</b><small>' + (say ? esc(say) + '<br>' : '') + part.length + ' students</small></button>';
   }
+  // Several names can be the very same students once limited to a BR's branch: each set is offered once, under its first name.
+  function distinct(list){ var seen = {}; return list.filter(function(u){ var k = partOf(u).join(','); if(!k || seen[k]) return false; seen[k] = 1; return true; }); }
+  function byLevel(l){ return E.UNITS.filter(function(u){ return u.level === l; }); }
+  function bigOnes(){ return distinct(universe ? byLevel('branch').concat(byLevel('group')) : byLevel('group').concat([E.UNIT_BY_ID.all])); }
+  function setOf(title, hint, units, selMask){
+    units = distinct(units); if(!units.length) return '';
+    return '<div class="wb-set"><b>' + esc(title) + (hint ? ' <span>' + hint + '</span>' : '') + '</b><div class="chips">' + units.map(function(u){ return chip(u, selMask); }).join('') + '</div></div>';
+  }
+  function choicesHtml(selMask, idxs){
+    var q = state.find.trim().toLowerCase();
+    if(q){
+      var hit = distinct(E.UNITS.filter(function(u){ return u.level !== 'atom' && (u.label + ' ' + (u.sub || '') + ' ' + (u.family || '')).toLowerCase().indexOf(q) !== -1; }).sort(function(a, b){ return (b.label.toLowerCase().indexOf(q) === 0) - (a.label.toLowerCase().indexOf(q) === 0); })).slice(0, 30);
+      return hit.length ? '<div class="chips">' + hit.map(function(u){ return chip(u, selMask); }).join('') + '</div>' : '<p class="bk-says">No group matches that.</p>';
+    }
+    var fam = {}; E.KINDS.forEach(function(k){ (fam[k.family] = fam[k.family] || []).push(k); });
+    return '<div class="wb-grid">' + bigOnes().map(function(u, i){ return big(u, i, selMask); }).join('') + '</div>' +
+      '<details class="wb-more" data-sec="more"' + (openSections.more ? ' open' : '') + '><summary>More ways to choose</summary>' +
+        (idxs.length ? setOf('Part of who is picked', '', distinct(E.subsetsOf(idxs, universe)).slice(0, 14), selMask) : '') +
+        (universe ? '' : setOf('Divisions', '', byLevel('division'), selMask) + setOf('Branches', '', byLevel('branch'), selMask) + setOf('One branch of a shared group', '', byLevel('bgroup'), selMask)) +
+        Object.keys(fam).map(function(f){ return setOf(f, '', fam[f], selMask); }).join('') +
+        setOf('Smallest blocks', 'as finely as the timetable splits students', E.ATOMS, selMask) +
+        (opts.query ? '<button class="btn btn-sm" data-act="adv">Combine groups with and, or, not</button>' : '') +
+      '</details>';
+  }
+  function countSay(n){ return n + ' student' + (n === 1 ? '' : 's'); }
+  function sumHtml(n, name){ return '<b class="wb-name">' + esc(n ? name : 'Nobody yet') + '</b><span><span class="pk-count">' + n + '</span> student' + (n === 1 ? '' : 's') + '</span>'; }
 
   function focusInput(){
     var inp = el.querySelector('.pq-inline');
@@ -163,61 +186,18 @@ function mount(el, opts){
   }
 
   function render(){
-    var hadFocus = false;
-    if(state.adv){
-      var curInp = el.querySelector('.pq-inline');
-      hadFocus = curInp && (document.activeElement === curInp);
-    }
-    var idxs = selection();
-    var selMask = E.maskOf(idxs);
-    var byLevel = function(l){ return E.UNITS.filter(function(u){ return u.level === l; }); };
-    var families = {};
-    E.KINDS.forEach(function(k){ (families[k.family] = families[k.family] || []).push(k); });
-    var kindHtml = Object.keys(families).map(function(f){
-      var list = families[f].filter(visible);
-      if(!list.length) return '';
-      return '<div class="pk-family"><span class="pk-family-name">'+esc(f)+'</span><div class="chips">'+list.map(function(u){ return chip(u, selMask); }).join('')+'</div></div>';
-    }).join('');
-
-    // Several units can be the very same students once limited to a BR's branch (CSE = D3 =
-    // Everyone there) — offer each distinct set once, under its first (most natural) name.
-    function distinct(list){
-      var seen = {};
-      return list.filter(function(u){ var k = partOf(u).join(','); if(seen[k]) return false; seen[k] = 1; return true; });
-    }
-    var supers = idxs.length ? distinct(E.supersetsOf(idxs, universe).filter(visible)).slice(0, 5) : [];
-    var subs = idxs.length ? distinct(E.subsetsOf(idxs, universe).filter(function(u){ return partOf(u).length; })).slice(0, 14) : [];
-
-    var everyone = E.UNIT_BY_ID['all'];
-    var html =
-      '<div class="pk-top">'+
-        (state.adv ? '<span class="pk-mode pq-title">Advanced query</span>' : '<div class="seg pk-mode">'+
-          ['add','narrow','remove'].map(function(m){
-            var t = m === 'add' ? '＋ Add' : m === 'narrow' ? '∩ Narrow' : '− Remove';
-            return '<button data-mode="'+m+'" class="'+(state.mode === m ? 'on' : '')+'" title="'+
-              (m === 'add' ? 'tap a chip to include those students' : m === 'narrow' ? 'tap a chip to keep only selected students who are also in it' : 'tap a chip to take those students out')+'">'+t+'</button>';
-          }).join('')+
-        '</div>')+
-        (opts.query ? '<button class="btn btn-sm pk-adv'+(state.adv ? ' on' : '')+'" data-act="adv" title="switch between tapping chips and building a set query">'+(state.adv ? 'Simple' : 'Advanced')+'</button>' : '')+
-        '<button class="btn btn-sm" data-act="undo"'+(state.past.length ? '' : ' disabled')+'>↶</button>'+
-        '<button class="btn btn-sm" data-act="clear"'+(state.ops.length ? '' : ' disabled')+'>Clear</button>'+
-      '</div>'+
-      '<div class="pk-summary"><span class="pk-count">'+idxs.length+'</span> student'+(idxs.length === 1 ? '' : 's')+
-        (idxs.length ? ' · <b>'+esc(label(idxs))+'</b>' : ' — tap any chip below')+'</div>'+
-      (!state.adv && supers.length ? '<div class="pk-nav"><span class="pk-nav-label">widen to</span><div class="chips">'+supers.map(function(u){ return '<button class="chip ghost" data-jump="'+u.id+'">'+esc(u.label)+' <span class="n">'+partOf(u).length+'</span></button>'; }).join('')+'</div></div>' : '')+
-      (!state.adv && subs.length ? '<div class="pk-nav"><span class="pk-nav-label">narrow to</span><div class="chips">'+subs.map(function(u){ return '<button class="chip ghost" data-jump="'+u.id+'">'+esc(u.label)+' <span class="n">'+partOf(u).length+'</span></button>'; }).join('')+'</div></div>' : '')+
-      (state.adv ? queryHtml() : (
-      (universe ? '' : '<div class="chips" style="margin:10px 0 2px;">'+chip(everyone, selMask)+'</div>')+
-      section('div', 'Divisions', '', byLevel('division'), selMask)+
-      section('grp', 'Groups', 'shared labels list both branches', byLevel('group'), selMask)+
-      section('br', 'Branches', '', byLevel('branch'), selMask)+
-      section('bg', 'One branch of a shared group', 'when only part of a group is meant', byLevel('bgroup'), selMask)+
-      section('atom', 'Finest ranges', 'the smallest blocks the timetable splits students into', E.ATOMS, selMask)+
-      (kindHtml ? '<details class="pk-sec" data-sec="kind"'+(openSections.kind ? ' open' : '')+'><summary>Kinds <span class="muted">HSS · IKS · NSO · NSS · Life Skills · lab batches</span></summary>'+kindHtml+'</details>' : '')));
-    el.innerHTML = html;
-    if(state.adv && hadFocus){
-      focusInput();
-    }
+    var curInp = state.adv && el.querySelector('.pq-inline'), hadFocus = !!curInp && document.activeElement === curInp;
+    var idxs = selection(), selMask = E.maskOf(idxs), some = idxs.length > 0, open = state.open || !some, plain = state.ops.length > 1 && state.ops.every(function(o){ return o.op === 'add'; });
+    var still = render.was === open; render.was = open;   // the blocks drop in when the chooser opens, not at every tap
+    el.innerHTML = '<div class="wb' + (still ? ' wb-still' : '') + '"><div class="wb-bar">' +
+      (!some && !state.adv ? '<h2 class="wb-ask">' + esc(opts.ask || 'Whose day?') + '</h2>'
+        : plain ? '<div class="wb-pills">' + state.ops.map(function(o, i){ var u = E.UNIT_BY_ID[o.id]; return '<button class="wb-pill" data-drop="' + i + '" aria-label="Take out ' + esc(u.label) + '">' + esc(u.label) + '<span>&#10005;</span></button>'; }).join('') + '</div><span class="bk-says" style="margin:0">' + countSay(idxs.length) + '</span>'
+        : '<div class="pk-summary">' + sumHtml(idxs.length, some ? label(idxs) : '') + '</div>') +
+      (!some ? '' : open ? '<button class="btn btn-sm btn-primary" data-act="done">Done</button>' : '<button class="btn btn-sm" data-act="change">Change</button><button class="btn btn-sm" data-act="more">+ Add</button>') + '</div>' +
+      (!open ? '' : '<div class="wb-open">' + (state.adv ? '<div class="wb-how"><button class="btn btn-sm" data-act="adv">Back to the groups</button></div>' + queryHtml() :
+        (some ? '<div class="seg wb-how">' + [['set', 'Switch to'], ['add', 'Add'], ['narrow', 'Keep only'], ['remove', 'Take out']].map(function(m){ return '<button data-mode="' + m[0] + '" class="' + (state.mode === m[0] ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') + '</div>' : '') +
+        '<input class="input wb-find" type="search" placeholder="Find a group: CSE, G4, HS110, NSO" autocomplete="off" value="' + esc(state.find) + '"><div class="wb-list">' + choicesHtml(selMask, idxs) + '</div>') + '</div>') + '</div>';
+    if(hadFocus) focusInput();
   }
 
   var OP_WORDS = { 'in': 1, 'and': 1, 'or': 1, 'not': 1, 'minus': 1, 'plus': 1, 'except': 1, 'also': 1, 'of': 1, 'from': 1, 'students': 1 };
@@ -386,9 +366,9 @@ function mount(el, opts){
         var slv = r.idxs && r.idxs.length ? E.describe(r.idxs, universe).join(' + ') : 'nobody';
         var rawT = E.queryText(effectiveQ);
         var lbl = slv && slv !== rawT ? rawT + ' (= ' + slv + ')' : rawT;
-        sumEl.innerHTML = '<span class="pk-count">' + r.idxs.length + '</span> student' + (r.idxs.length === 1 ? '' : 's') + ' · <b>' + esc(lbl) + '</b>';
+        sumEl.innerHTML = sumHtml(r.idxs.length, lbl);
       } else if(!state.q.length && !pendingMatch){
-        sumEl.innerHTML = '<span class="pk-count">0</span> students — tap any chip below';
+        sumEl.innerHTML = sumHtml(0, '');
       }
     }
 
@@ -470,6 +450,7 @@ function mount(el, opts){
     var t = e.target.closest && e.target.closest('button');
     if(!t || !el.contains(t)) return;
     if(t.hasAttribute('data-mode')){ state.mode = t.getAttribute('data-mode'); render(); return; }
+    if(t.hasAttribute('data-drop')){ state.past.push(state.ops.slice()); state.ops.splice(+t.getAttribute('data-drop'), 1); changed(); return; }
     if(t.hasAttribute('data-qset')){ qInsertSet(t.getAttribute('data-qset')); state.qSearch = ''; qChanged(); focusInput(); return; }
     if(t.hasAttribute('data-qop')){
       var v = t.getAttribute('data-qop');
@@ -503,21 +484,20 @@ function mount(el, opts){
     if(qa === 'back'){ deleteTokenBeforeInput(); return; }
     if(qa === 'clear'){ state.q = []; state.qCur = 0; qChanged(); focusInput(); return; }
     var act = t.getAttribute('data-act');
-    if(act === 'adv'){ state.adv = !state.adv; try { localStorage.setItem('thirtyatrpr_picker_adv', state.adv ? '1' : '0'); } catch(x){} render(); return; }
-    if(act === 'undo'){ if(state.past.length){ state.ops = state.past.pop(); changed(); } return; }
-    if(act === 'clear'){ state.past.push(state.ops.slice()); state.ops = []; changed(); return; }
-    if(t.hasAttribute('data-jump')){ apply('set', t.getAttribute('data-jump')); return; }
+    if(act === 'adv'){ state.adv = !state.adv; if(!state.adv){ state.q = []; state.qCur = 0; state.qSearch = ''; } paint(); if(state.adv) focusInput(); return; }
+    if(act === 'change' || act === 'more'){ state.mode = act === 'more' ? 'add' : 'set'; state.open = true; state.find = ''; paint(); return; }
+    if(act === 'done'){ state.open = false; state.adv = false; state.find = ''; paint(); return; }
     var id = t.getAttribute('data-unit');
     if(!id) return;
     var mode = state.mode;
     // In Add mode, tapping a chip that's already fully in takes it back out — a plain toggle.
     if(mode === 'add' && t.classList.contains('on')) mode = 'remove';
-    // The very first tap always starts a selection, whatever the mode.
-    if(!state.ops.length) mode = 'add';
+    if(!state.ops.length) mode = 'set';
     apply(mode, id);
   });
   // the set search only refreshes its own suggestions (a full re-render would drop the keyboard focus)
   el.addEventListener('input', function(e){
+    if(e.target.classList && e.target.classList.contains('wb-find')){ state.find = e.target.value; var now = selection(); el.querySelector('.wb-list').innerHTML = choicesHtml(E.maskOf(now), now); return; }
     if(!e.target.classList || !e.target.classList.contains('pq-search')) return;
     var val = e.target.value;
     var hasOp = /[+&*!(\)\-∪∩−¬]/.test(val) || /\b(in|and|or|not|minus|plus|except|all|everyone|also)\b/i.test(val);
@@ -644,7 +624,7 @@ function mount(el, opts){
 
   var api = {
     get: function(){ var idxs = selection(); return { ops: state.ops.slice(), idxs: idxs, label: label(idxs) }; },
-    set: function(ops){ state.past.push(state.ops.slice()); state.ops = ops.slice(); changed(); },
+    set: function(ops){ state.past.push(state.ops.slice()); state.ops = ops.slice(); state.open = !ops.length; state.adv = false; changed(); },
     refresh: render
   };
   render();

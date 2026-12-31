@@ -1,0 +1,108 @@
+{
+ "_": "Menus for the Food screen, typed from the photos in sources/menus. Keys are place ids. null: the price can't be read in the photo.",
+ "juice": {
+  "sells": "Juices and shakes",
+  "seen": "2026-10-26",
+  "groups": [
+   {
+    "name": "Juices",
+    "sizes": ["300 ml", "400 ml", "500 ml", "670 ml"],
+    "items": [
+     ["Mausami", 40, 55, 70, 90],
+     ["Anar", 100, 135, 170, 220],
+     ["Mixed fruit", 40, 55, 70, 90],
+     ["Pineapple", 45, 60, 75, 95],
+     ["Apple", 45, 60, 70, 90],
+     ["Orange", 40, 55, 70, 90],
+     ["Carrot", 40, 50, 60, 75],
+     ["Watermelon", 35, 45, 60, 75],
+     ["Lemon soda", 30, 40, 50, 65]
+    ]
+   },
+   {
+    "name": "Shakes",
+    "sizes": ["300 ml", "400 ml", "500 ml", "670 ml"],
+    "items": [
+     ["Banana", 30, 40, 50, 65],
+     ["Papaya", 30, 40, 50, 65],
+     ["Cheeku", 35, 45, 60, 75],
+     ["Butterscotch", 35, 45, 60, 75],
+     ["Vanilla", 40, 55, 70, 90],
+     ["Black currant", 35, 45, 60, 75],
+     ["Strawberry", 35, 45, 60, 75],
+     ["Chocolate", 35, 45, 60, 75],
+     ["Oreo", 40, 55, 70, 90],
+     ["Mango", 40, 55, 70, 90],
+     ["Cold coffee", 35, 45, 60, 75]
+    ]
+   }
+  ]
+ },
+ "kerala": {
+  "sells": "Dosas, snacks, lunch, tea and coffee",
+  "seen": "2026-09-15",
+  "groups": [
+   {
+    "name": "Dosas",
+    "items": [
+     ["Plain dosa", 45],
+     ["Masala dosa", 50],
+     ["Onion plain", 50],
+     ["Onion masala", 55],
+     ["Butter plain", 50],
+     ["Butter masala", 55],
+     ["Paneer dosa", 80],
+     ["Mysore plain", 70],
+     ["Mysore masala", 90],
+     ["Veg uttapam", null],
+     ["Onion uttapam", null]
+    ]
+   },
+   {
+    "name": "Snacks",
+    "items": [
+     ["Idli, 2 pieces", 30],
+     ["Vada, 2 pieces", 30],
+     ["Dal vada, 2 pieces", 30],
+     ["Samosa, 2 pieces", 24],
+     ["Bread roll, 2 pieces", 30],
+     ["Bread pakoda, 2 pieces", 40],
+     ["Poha", 25],
+     ["Masala puri", 55]
+    ]
+   },
+   {
+    "name": "Rice and lunch",
+    "items": [
+     ["Lemon rice", 50],
+     ["Tomato rice", 50],
+     ["Rajma rice", 70],
+     ["Chana rice", 70],
+     ["Egg rice", 100],
+     ["Chicken rice", null],
+     ["Chicken biryani", 160],
+     ["Egg curry paratha", 100],
+     ["Chicken curry paratha", null]
+    ]
+   },
+   {
+    "name": "Eggs and toast",
+    "items": [
+     ["Plain omelette", 35],
+     ["Bread omelette", 40],
+     ["Half fry", 30],
+     ["Bread toast", 30]
+    ]
+   },
+   {
+    "name": "Tea and coffee",
+    "items": [
+     ["Regular tea", 12],
+     ["Black tea", 12],
+     ["Special tea", 15],
+     ["Coffee", 15]
+    ]
+   }
+  ]
+ }
+}

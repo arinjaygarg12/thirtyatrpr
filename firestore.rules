@@ -144,6 +144,24 @@ service cloud.firestore {
         && data.createdBy == myEntry();
     }
 
+    // /scheduleNow/now = { docs: { changeId: the same data as /scheduleOverlay/{changeId} }, last: changeId }. Students read this
+    // one document instead of the whole collection (the free plan allows 50,000 reads a day). It is only ever a true copy:
+    // a write may touch one change, named in `last`, and must leave it equal to that change in the collection; and a change in
+    // the collection is refused unless its copy here is written in the same batch.
+    function nowAfter() { return getAfter(/databases/$(database)/documents/scheduleNow/now).data.docs; }
+    function copied(id, data) { return id in nowAfter() && nowAfter()[id] == data; }
+    function trueCopy(before, d) {
+      let real = /databases/$(database)/documents/scheduleOverlay/$(d.last);
+      return d.keys().hasOnly(['docs', 'last']) && d.last is string
+        && d.docs.diff(before).affectedKeys().hasOnly([d.last])
+        && (existsAfter(real) ? (d.last in d.docs && d.docs[d.last] == getAfter(real).data) : !(d.last in d.docs));
+    }
+    match /scheduleNow/{docId} {
+      allow get: if true;
+      allow create: if docId == 'now' && (isCreator() || isBr()) && trueCopy({}, request.resource.data);
+      allow update: if docId == 'now' && (isCreator() || isBr()) && trueCopy(resource.data.docs, request.resource.data);
+    }
+
     match /scheduleOverlay/{docId} {
       // Public read, no auth required: students on the main dashboard never sign in with Google at
       // all (only /br does) — the whole schedule dataset is already fully client-embedded with no
@@ -153,14 +171,16 @@ service cloud.firestore {
 
       allow create: if (isCreator() || isBr())
         && validOverlayShape(request.resource.data)
-        && canWriteScope(scopeOf(request.resource.data));
+        && canWriteScope(scopeOf(request.resource.data))
+        && copied(docId, request.resource.data);
 
       allow update: if (isCreator() || isBr())
         && validOverlayShape(request.resource.data)
         && canWriteScope(scopeOf(resource.data))
-        && canWriteScope(scopeOf(request.resource.data));
+        && canWriteScope(scopeOf(request.resource.data))
+        && copied(docId, request.resource.data);
 
-      allow delete: if (isCreator() || isBr()) && canWriteScope(scopeOf(resource.data));
+      allow delete: if (isCreator() || isBr()) && canWriteScope(scopeOf(resource.data)) && !(docId in nowAfter());
     }
 
     // Kaizen (the creator's self-paced ML roadmap, scheduled into the dashboard): one private doc,
@@ -199,6 +219,201 @@ service cloud.firestore {
 
     match /kaizen/{docId} {
       allow read, write: if isCreator() && docId == 'state';
+    }
+
+    // Resources app (build/native.js): links to notes and material that everyone can open.
+    //   /resources/{autoId}      { title, url, course, note, createdBy, createdByName, createdAt }: public read. Added by a
+    //                            Branch Rep, or by someone on the list below; removed by whoever added it, or the creator.
+    //   /resourceTeam/{entry}    { name, t }: who else may add. Only the creator changes or lists it; you can see your own.
+    // Links are limited to Google Drive and Docs, so nobody can put any other site in front of the whole batch.
+    match /resourceTeam/{entry} {
+      allow get: if isCreator() || (isIitrpr() && myEntry() == entry);
+      allow list, delete: if isCreator();
+      allow create, update: if isCreator()
+        && entry.matches('^2026[A-Z]+[0-9]{4}$')
+        && request.resource.data.keys().hasOnly(['name', 't'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 80;
+    }
+    function canShare() {
+      return isCreator() || isBr()
+        || (isIitrpr() && exists(/databases/$(database)/documents/resourceTeam/$(myEntry())));
+    }
+    function validResource(d) {
+      return d.keys().hasOnly(['title', 'url', 'course', 'note', 'createdBy', 'createdByName', 'createdAt'])
+        && d.title is string && d.title.size() >= 2 && d.title.size() <= 100
+        && d.url is string && d.url.size() <= 500 && d.url.matches('^https://(drive|docs)[.]google[.]com/[^ "<>]+$')
+        && d.course is string && d.course.size() <= 12
+        && d.note is string && d.note.size() <= 300
+        && d.createdBy == myEntry()
+        && d.createdByName is string && d.createdByName.size() <= 80
+        && d.createdAt == request.time;
+    }
+    match /resources/{docId} {
+      allow read: if true;
+      allow create: if canShare() && validResource(request.resource.data);
+      allow update: if false;
+      allow delete: if isCreator() || (canShare() && resource.data.createdBy == myEntry());
+    }
+
+    // The Android app's file (public/download-draft-1.html), given only to people signed in with their own institute Google account.
+    //   /appFiles/now          { code, name, size, sha, parts: [ids], t }: the version to download
+    //   /appFiles/{sha}-{n}    { b }: a slice of the file, since one document holds at most 1 MB
+    //   /appFiles/open         { on, shut }: the creator's switch. Off: only the team. On: everyone at IIT Ropar.
+    //                          From 5 January 2027, 12 AM in India, it is open without the switch, unless the creator shuts it after that.
+    //   /appAccess/{entry}     { state: 'asked' | 'yes' | 'no', said, t }: a request, and the creator's answer to it (/app-access)
+    // The team, where a name in the group fits exactly one student. Everyone else in it asks once. An answer above always wins over this list.
+    // build/splice.py reads the list from here for /app-access.
+    function appTeam() {
+      return [
+        '2026AIB1045', '2026AIB1048', '2026AIB1083', '2026AIB1099', '2026CEB1154', '2026CHB1105', '2026CSB1189', '2026CSB1252',
+        '2026EEB1313', '2026EEB1341', '2026EEB1345', '2026EEB1352', '2026EPB1464', '2026ESB1487', '2026ESB1501', '2026MCB1513',
+        '2026MCB1555', '2026MEB1641'
+      ];
+    }
+    function viaGoogle() {
+      return isIitrpr() && request.auth.token.email_verified == true && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function appAdmin() { return viaGoogle() && isCreator(); }
+    function appIsOpen() {
+      let p = /databases/$(database)/documents/appFiles/open;
+      return request.time >= timestamp.value(1799087400000) ? !(exists(p) && get(p).data.get('shut', false) == true) : exists(p) && get(p).data.on == true;
+    }
+    function onAppTeam() {
+      let p = /databases/$(database)/documents/appAccess/$(myEntry());
+      return exists(p) ? get(p).data.state == 'yes' : myEntry() in appTeam();
+    }
+    match /appFiles/{docId} {
+      allow get: if appAdmin() || (docId != 'open' && viaGoogle() && (onAppTeam() || appIsOpen()));
+      allow write: if appAdmin();
+    }
+    // What only the team may see on /home-draft-1. Written with the Firebase tool, never from a page.
+    // Being allowed the app, by an answer or by appFiles/open, does not open this: only the list above does.
+    match /team/{docId} {
+      allow get: if appAdmin() || (viaGoogle() && myEntry() in appTeam() && onAppTeam());
+    }
+    match /appAccess/{entry} {
+      allow get: if viaGoogle() && (isCreator() || myEntry() == entry);
+      allow list, delete: if appAdmin();
+      allow create: if viaGoogle() && myEntry() == entry && entry.matches('^2026[A-Z]{2}B[0-9]{4}$')
+        && request.resource.data.keys().hasOnly(['state', 'said', 't'])
+        && request.resource.data.state == 'asked'
+        && request.resource.data.said is string && request.resource.data.said.size() <= 60
+        && request.resource.data.t == request.time;
+      allow create, update: if appAdmin()
+        && entry.matches('^2026[A-Z]{2}B[0-9]{4}$')
+        && request.resource.data.keys().hasOnly(['state', 'said', 't'])
+        && request.resource.data.state in ['yes', 'no'];
+    }
+
+    // Phone numbers, typed by their owners and not checked by a code. Someone signed in with an institute Google account can look up
+    // one person at a time; nobody can fetch the whole list.
+    match /phones/{entry} {
+      allow get: if viaGoogle();
+      allow create, update: if viaGoogle() && entry == myEntry()
+        && request.resource.data.keys().hasOnly(['n', 't']) && request.resource.data.t == request.time
+        && request.resource.data.n is string && request.resource.data.n.matches('[+]91[6-9][0-9]{9}');
+      allow delete: if viaGoogle() && entry == myEntry();
+    }
+
+    // The hostel someone lives in and the mess they eat in, so their choice follows them to every device. Nobody else can read it, not even the creator.
+    match /homes/{entry} {
+      allow get: if viaGoogle() && entry == myEntry();
+      allow create, update: if viaGoogle() && entry == myEntry()
+        && request.resource.data.keys().hasOnly(['h', 'm', 't']) && request.resource.data.t == request.time
+        && request.resource.data.h in ['satluj', 'beas', 'chenab', 'brahma', 'raavi', 'chint', 'away'] && request.resource.data.m in ['mess1', 'mess2', 'near', ''];
+    }
+
+    // Squads everyone in them has. Whoever made one decides who is in it and can delete it; anyone else in it can only read it or take themselves out.
+    function goodSquad(g) {
+      return g.keys().hasOnly(['name', 'members', 'by', 't']) && g.t == request.time && g.by == myEntry()
+        && g.name is string && g.name.size() >= 1 && g.name.size() <= 30
+        && g.members is list && g.members.size() <= 60 && g.by in g.members
+        && g.members.join(',').matches('20[0-9]{2}[A-Z]{3}[0-9]{4}(,20[0-9]{2}[A-Z]{3}[0-9]{4})*');
+    }
+    match /sharedSquads/{id} {
+      allow get, list: if viaGoogle() && myEntry() in resource.data.members;
+      allow create: if viaGoogle() && id.matches('g[0-9a-z]{10,24}') && goodSquad(request.resource.data);
+      allow update: if viaGoogle() && (
+        (resource.data.by == myEntry() && goodSquad(request.resource.data))
+        || (resource.data.by != myEntry() && myEntry() in resource.data.members && request.resource.data.t == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 't'])
+          && request.resource.data.members == resource.data.members.removeAll([myEntry()])));
+      allow delete: if viaGoogle() && resource.data.by == myEntry();
+    }
+
+    // Someone's attendance marks, as one text: each class, its mark and when it was made. Only its owner reads or writes it, not even the creator.
+    match /marks/{entry} {
+      allow get: if viaGoogle() && entry == myEntry();
+      allow create, update: if viaGoogle() && entry == myEntry()
+        && request.resource.data.keys().hasOnly(['s', 't']) && request.resource.data.t == request.time
+        && request.resource.data.s is string && request.resource.data.s.size() <= 60000;
+    }
+
+    // Someone's private squads, as one text: the squads and which were deleted when. Only its owner reads or writes it.
+    match /squads/{entry} {
+      allow get: if viaGoogle() && entry == myEntry();
+      allow create, update: if viaGoogle() && entry == myEntry()
+        && request.resource.data.keys().hasOnly(['s', 't']) && request.resource.data.t == request.time
+        && request.resource.data.s is string && request.resource.data.s.size() <= 60000;
+    }
+
+    // How someone looks here: k, their block figure in twelve letters, f, how it sits for its photo in six (five at first), and p, their Google profile photo. Written by its owner, seen by the same people as phone numbers.
+    match /skins/{entry} {
+      allow get: if viaGoogle();
+      allow create, update: if viaGoogle() && entry == myEntry()
+        && request.resource.data.keys().hasOnly(['k', 'f', 'p', 't']) && request.resource.data.t == request.time
+        && request.resource.data.get('f', '') is string && request.resource.data.get('f', '').matches('([0-9a-z]{5,6})?')
+        && request.resource.data.get('k', '') is string && request.resource.data.get('k', '').matches('([0-9a-z]{12})?')
+        && request.resource.data.get('p', '') is string && request.resource.data.get('p', '').matches('(https://lh3[.]googleusercontent[.]com/[A-Za-z0-9_/=.-]{1,400})?');
+    }
+
+    // Announcements: /news/now = { docs: { id: { h: headline, b: more, n: their name, to: 'all' or a group like 'G2', by: entry, f: how they look, at } }, last: id }.
+    // One document, so an opening costs one read. A branch rep reaches their own group, whatever its branches; the creator reaches theirs or everyone.
+    // One at a time: a write adds the one named in `last` or takes it away, and nobody changes one that is out. build/push.gs sends each to phones.
+    function repGroup() {
+      return {
+        '2026AIB1041': 'G1', '2026AIB1028': 'G1',
+        '2026AIB1099': 'G2',
+        '2026CEB1162': 'G12',
+        '2026CHB1125': 'G11',
+        '2026CSB1202': 'G7', '2026CSB1216': 'G7',
+        '2026CSB1257': 'G8', '2026CSB1269': 'G8',
+        '2026DAB1308': 'G4',
+        '2026EEB1317': 'G5', '2026EEB1330': 'G5',
+        '2026EEB1412': 'G6', '2026EEB1417': 'G6',
+        '2026EPB1468': 'G9',
+        '2026ESB1499': 'G4',
+        '2026ICB1429': 'G9',
+        '2026MCB1546': 'G3', '2026MCB1578': 'G3',
+        '2026MCB1514': 'G2',
+        '2026MEB1608': 'G10', '2026MEB1623': 'G10',
+        '2026MEB1647': 'G11',
+        '2026MMB1686': 'G12',
+      };
+    }
+    function goodNews(n) {
+      return n.keys().hasOnly(['h', 'b', 'n', 'to', 'by', 'f', 'at']) && n.by == myEntry() && n.at == request.time
+        && n.h is string && n.h.size() >= 2 && n.h.size() <= 60 && n.b is string && n.b.size() <= 400
+        && n.n is string && n.n.size() >= 1 && n.n.size() <= 80
+        && n.f is string && n.f.matches('[0-9a-z]{1,12}')
+        && ((n.to == 'all' && isCreator()) || n.to == repGroup()[myEntry()]);
+    }
+    function oneNews(before, d) {
+      return d.keys().hasOnly(['docs', 'last']) && d.last is string && d.last.matches('[0-9a-zA-Z]{8,24}')
+        && d.docs.diff(before).affectedKeys().hasOnly([d.last])
+        && (d.last in d.docs ? !(d.last in before) && goodNews(d.docs[d.last]) : d.last in before && (isCreator() || before[d.last].by == myEntry()));
+    }
+    match /news/{docId} {
+      allow get: if docId == 'now' && viaGoogle();
+      allow create: if docId == 'now' && viaGoogle() && isBr() && oneNews({}, request.resource.data);
+      allow update: if docId == 'now' && viaGoogle() && isBr() && oneNews(resource.data.docs, request.resource.data);
+    }
+    // The block figure of whoever announces, as a small picture, so a phone can draw it on the notification without signing in.
+    match /faces/{entry} {
+      allow get: if true;
+      allow create, update: if viaGoogle() && isBr() && entry == myEntry()
+        && request.resource.data.keys().hasOnly(['w', 't']) && request.resource.data.t == request.time
+        && request.resource.data.w is string && request.resource.data.w.size() <= 60000 && request.resource.data.w.matches('[A-Za-z0-9+/=]+');
     }
 
     match /{document=**} {

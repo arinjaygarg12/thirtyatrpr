@@ -1,4 +1,6 @@
 {
   "indexes": [],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    { "collectionGroup": "scheduleNow", "fieldPath": "docs", "indexes": [] }
+  ]
 }

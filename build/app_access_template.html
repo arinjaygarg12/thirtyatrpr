@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en" data-look="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="dark"><meta name="darkreader-lock"><meta name="robots" content="noindex">
+<title>App access</title>
+<script>(function(){ var w = 'sun', h = new Date().getHours(); try { w = JSON.parse(localStorage.getItem('thirtyatrpr_look')) || w; } catch(e){} document.documentElement.setAttribute('data-look', w === 'dark' || (w === 'sun' && (h < 6 || h > 17)) ? 'dark' : 'light'); })();</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&family=Jersey+15&display=swap">
+<link rel="icon" type="image/png" sizes="64x64" href="/icons/v5/tab-64.png">
+<meta name="theme-color" content="#33a0ff">
+<style>
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; } [hidden]{ display:none !important; }
+:root{ --ink:#1c1b3a; --soft:#4b4a6e; --card:#fff8e8; --well:#f3e4c3; --frame:#d9b877; --head:#ffd21f; --head-ink:#1c1b3a; --sky1:#33a0ff; --sky2:#b8edff; --quiet:#d9b877; --quiet-ink:#1c1b3a; --n:5px; --pix:'Jersey 15', system-ui, sans-serif; color-scheme:dark;
+  --notch:polygon(0 var(--n), var(--n) var(--n), var(--n) 0, calc(100% - var(--n)) 0, calc(100% - var(--n)) var(--n), 100% var(--n), 100% calc(100% - var(--n)), calc(100% - var(--n)) calc(100% - var(--n)), calc(100% - var(--n)) 100%, var(--n) 100%, var(--n) calc(100% - var(--n)), 0 calc(100% - var(--n))); }
+:root[data-look="dark"]{ --ink:#f3f0ff; --soft:#bdb8e4; --card:#1f1d47; --well:#322f69; --frame:#7a5cf0; --head:#2f2a72; --head-ink:#ffd21f; --sky1:#0b0d2c; --sky2:#3a2f78; --quiet:#4a4596; --quiet-ink:#fff; }
+html{ background:var(--sky2); } body{ margin:0; min-height:100vh; min-height:100dvh; background:linear-gradient(var(--sky1), var(--sky2)); font:500 16px/1.4 Figtree, system-ui, sans-serif; color:var(--ink); padding:max(22px, env(safe-area-inset-top)) 16px calc(30px + env(safe-area-inset-bottom)); }
+:focus{ outline:none; } :focus-visible{ outline:3px solid #1f62b8; outline-offset:-5px; }
+h1, h2{ font-family:var(--pix); font-weight:400; margin:0; line-height:1; } h1{ text-align:center; font-size:44px; color:#fff; text-shadow:0 3px 0 #1c1b3a, 3px 0 0 #1c1b3a, -2px 0 0 #1c1b3a, 0 -2px 0 #1c1b3a, 3px 3px 0 #1c1b3a; margin-bottom:20px; }
+.box{ max-width:640px; margin:0 auto 20px; background:var(--frame); clip-path:var(--notch); padding-bottom:7px; } .box > div{ background:var(--card); clip-path:var(--notch); padding-bottom:14px; } .box h2{ background:var(--head); color:var(--head-ink); font-size:28px; padding:12px 18px 15px; display:flex; justify-content:space-between; gap:12px; }
+.box p{ margin:0; padding:14px 18px 0; color:var(--soft); } .row{ display:flex; align-items:center; gap:10px; padding:12px 18px 0; } .who{ flex:1; min-width:0; } .who b{ display:block; font-weight:700; text-transform:capitalize; overflow-wrap:anywhere; } .who span{ display:block; font-size:14px; color:var(--soft); overflow-wrap:anywhere; }
+button, .pick{ flex:none; border:0; cursor:pointer; font:400 22px/1 var(--pix); padding:9px 14px 13px; clip-path:var(--notch); --n:4px; color:#1c1b3a; background:#ffd21f; box-shadow:inset 0 -4px #0003; } button:hover, .pick:hover{ filter:brightness(1.07); } button:active{ transform:translateY(2px); } button:disabled{ opacity:.55; cursor:default; } button.q{ color:var(--quiet-ink); background:var(--quiet); } button.no{ color:#fff; background:#c02414; } button.no:focus-visible{ outline-color:#fff; }
+input[type=search]{ flex:1; min-width:0; width:100%; font:600 16px/1.3 Figtree, system-ui, sans-serif; color:var(--ink); background:var(--well); border:0; padding:11px 14px; clip-path:var(--notch); } input::placeholder{ color:var(--soft); opacity:1; } input[type=file]{ position:absolute; opacity:0; width:1px; height:1px; } .pick:focus-within{ outline:3px solid #1f62b8; outline-offset:-5px; }
+#say{ position:sticky; bottom:12px; max-width:640px; margin:0 auto; } #say p{ margin:0; background:#1c1b3a; color:#fff; font-weight:600; padding:12px 18px; clip-path:var(--notch); }
+@media (max-width:430px){ .ask{ flex-wrap:wrap; } .ask .who{ flex-basis:100%; } .ask button{ flex:1; } }
+  #in{ background-color:#25234d; color:#fff; } #in::before{ content:""; display:inline-block; width:22px; height:22px; margin:-4px 11px -4px 0; vertical-align:middle; position:relative; top:-2px; background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Cpath fill=%22%23EA4335%22 d=%22M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z%22/%3E%3Cpath fill=%22%234285F4%22 d=%22M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z%22/%3E%3Cpath fill=%22%23FBBC05%22 d=%22M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z%22/%3E%3Cpath fill=%22%2334A853%22 d=%22M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z%22/%3E%3C/svg%3E") center/contain no-repeat; }
+</style>
+</head>
+<body>
+<h1>App access</h1>
+<main>
+<section class="box" id="gate"><div><h2>Sign in</h2><p id="gateSay">Use your IIT Ropar Google account.</p><div class="row"><button type="button" id="in" disabled>Sign in with Google</button></div></div></section>
+<div id="in-side" hidden>
+<section class="box"><div><h2>Requests <span id="count"></span></h2><div id="asked"></div></div></section>
+<section class="box"><div><h2>The app file</h2><p id="fileSay">Checking…</p><div class="row"><label class="pick">Choose file<input type="file" id="file" accept=".apk,application/vnd.android.package-archive"></label></div></div></section>
+<section class="box"><div><h2>Who can download</h2><p id="openSay">Checking…</p><div class="row"><button type="button" id="open" class="q" disabled>Open to everyone at IIT Ropar</button></div></div></section>
+<section class="box"><div><h2>The team <span id="size"></span></h2><div class="row"><input type="search" id="q" placeholder="Add by name or entry number" aria-label="Add by name or entry number"></div><div id="found"></div><div id="team"></div></div></section>
+<section class="box" id="offBox" hidden><div><h2>Turned down</h2><div id="off"></div></div></section>
+</div>
+</main>
+<div id="say" role="status"></div>
+<script>const TEAM = /*__APP_TEAM__*/, PEOPLE = /*__APP_PEOPLE__*/;</script>
+<script type="module">
+// The creator answers here who may download the app. firestore.rules does the deciding; signed in as anyone else, every read and write below is refused.
+const CREATOR = '2026AIB1099', V = 'https://www.gstatic.com/firebasejs/12.19.0/firebase-', $ = (id) => document.getElementById(id);
+const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('emu');   // on this computer only: a pretend database, for testing
+const [P, A, F] = await Promise.all([import(V + 'app.js'), import(V + 'auth.js'), import(V + 'firestore.js')]).catch((e) => { $('gateSay').textContent = 'Couldn\'t load sign-in. Check your connection, then reload.'; throw e; });
+const app = P.initializeApp({ projectId: local ? 'demo-thirty' : 'thirtyatrpr', appId: '1:179913818545:web:5b9ac08846032badbafd90', apiKey: atob('QUl6YVN5QWhCVHNmdVV6X0htc1FJMGl5blVQRVhhbGdTbEJ0c1p3'), authDomain: 'thirtyatrpr.firebaseapp.com', messagingSenderId: '179913818545' });
+const auth = A.getAuth(app), db = F.getFirestore(app); if (local) { A.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); F.connectFirestoreEmulator(db, '127.0.0.1', 8080); }
+const doc = (c, id) => F.doc(db, c, id); let all = {}, now = null, open = false, stops = [], hush = 0;
+const say = (t, keep) => { clearTimeout(hush); $('say').replaceChildren(...(t ? [el('p', t)] : [])); if (t && !keep) hush = setTimeout(() => say(''), 7000); };
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const fail = (e) => say(/permission/.test(e.code) ? 'The database refused that.' : /exhausted/.test(e.code) ? 'The free limit for today is used up. It resets at 1:30 PM.' : 'That didn\'t go through: ' + (e.code || e.message));
+$('in').disabled = false;
+$('in').onclick = () => { const p = new A.GoogleAuthProvider(); p.setCustomParameters({ hd: 'iitrpr.ac.in', prompt: 'select_account' });
+  (local ? A.signInWithCredential(auth, A.GoogleAuthProvider.credential(JSON.stringify({ sub: local, email: local.toLowerCase() + '@iitrpr.ac.in', email_verified: true }))) : A.signInWithPopup(auth, p)).catch((e) => { if (!/popup-closed|cancelled/.test(e.code)) $('gateSay').textContent = 'Sign-in didn\'t work: ' + e.code; }); };
+A.onAuthStateChanged(auth, (u) => {
+  stops.forEach((s) => s()); stops = []; all = {}; const ok = !!u && u.email.toUpperCase() === CREATOR + '@IITRPR.AC.IN'; $('gate').hidden = ok; $('in-side').hidden = !ok;
+  if (!ok) { $('gateSay').textContent = u ? 'This page is only for the person who runs THIRTY@RPR.' : 'Use your IIT Ropar Google account.'; return; }
+  stops = [F.onSnapshot(F.collection(db, 'appAccess'), (s) => { all = {}; s.forEach((d) => { all[d.id] = d.data(); }); draw(); }, fail),
+    F.onSnapshot(doc('appFiles', 'now'), { includeMetadataChanges: true }, (d) => { if (d.metadata.hasPendingWrites) return; now = d.exists() ? d.data() : null; const t = now && now.t && now.t.toDate(); $('fileSay').textContent = now ? 'Version ' + now.name + ' is up' + (t ? ', since ' + t.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '') + '.' : 'Nothing is up yet, so nobody can download.'; }, fail),
+    F.onSnapshot(doc('appFiles', 'open'), (d) => { gate = d.exists() ? d.data() : {}; whoCan(); }, fail)];
+});
+const person = (e) => PEOPLE[e] || ['Not in our list', '']; const nice = (n) => n.toLowerCase();
+function row(e, buttons, extra) {
+  const p = person(e), r = el('div', null, 'row' + (buttons.length > 1 ? ' ask' : '')), w = el('div', null, 'who'); w.append(el('b', nice(p[0])), el('span', e + (p[1] ? ', ' + p[1] : ''))); if (extra) w.append(el('span', extra)); r.append(w);
+  buttons.forEach(([t, state, cls]) => { const b = el('button', t, cls); b.type = 'button'; b.setAttribute('aria-label', t + ' ' + nice(p[0])); b.onclick = async () => { b.disabled = true; try { await F.setDoc(doc('appAccess', e), { state, said: (all[e] && all[e].said) || '', t: F.serverTimestamp() }); say(state === 'yes' ? 'Done. They can download it now.' : 'Done. They can\'t download it.'); } catch (x) { b.disabled = false; fail(x); } }; r.append(b); });
+  return r;
+}
+const inTeam = (e) => all[e] ? all[e].state === 'yes' : TEAM.includes(e), called = (e) => all[e] && all[e].said ? 'WhatsApp name: ' + all[e].said : '';
+const byName = (a, b) => person(a)[0].localeCompare(person(b)[0]);
+function draw() {
+  const ids = Object.keys(all), asked = ids.filter((e) => all[e].state === 'asked').sort((a, b) => (all[a].t ? all[a].t.toMillis() : 0) - (all[b].t ? all[b].t.toMillis() : 0)), off = ids.filter((e) => all[e].state === 'no').sort(byName), team = [...new Set([...TEAM, ...ids])].filter(inTeam).sort((a, b) => (b === CREATOR) - (a === CREATOR) || byName(a, b));
+  $('count').textContent = asked.length || ''; $('asked').replaceChildren(...(asked.length ? asked.map((e) => row(e, [['Approve', 'yes'], ['Turn down', 'no', 'no']], called(e))) : [el('p', 'Nobody is waiting.')]));
+  $('size').textContent = team.length; $('team').replaceChildren(...team.map((e) => row(e, e === CREATOR ? [] : [['Remove', 'no', 'no']], called(e)))); $('offBox').hidden = !off.length; $('off').replaceChildren(...off.map((e) => row(e, [['Approve', 'yes']], called(e)))); find();
+}
+function find() { const q = $('q').value.trim().toLowerCase(), l = q.length < 2 ? [] : Object.keys(PEOPLE).filter((e) => !inTeam(e) && q.split(/\s+/).every((w) => (PEOPLE[e][0] + ' ' + e).toLowerCase().includes(w))).slice(0, 6); $('found').replaceChildren(...(q.length < 2 ? [] : l.length ? l.map((e) => row(e, [['Add', 'yes']])) : [el('p', 'Nobody else by that name.')])); }
+$('q').oninput = find;
+// From 5 January, 12 AM, it is open by itself (firestore.rules decides, by its own clock); the button still shuts it.
+const NIGHT = 1799087400000; let gate = {};
+function whoCan() {
+  const late = Date.now() >= NIGHT; open = late ? !gate.shut : !!gate.on; $('open').disabled = false; $('openSay').textContent = open ? 'Everyone who signs in with an IIT Ropar account.' : 'Only the team, below.' + (late ? '' : ' Opens to everyone by itself on 5 January at 12 AM.');
+  $('open').textContent = open ? 'Back to only the team' : late ? 'Open to everyone at IIT Ropar' : 'Open to everyone now'; if (!late) setTimeout(whoCan, Math.min(NIGHT - Date.now() + 500, 6e7));
+}
+$('open').onclick = async () => { if (!open && !confirm('Let everyone with an IIT Ropar account download the app?')) return; $('open').disabled = true; try { await F.setDoc(doc('appFiles', 'open'), { on: !open, shut: open && Date.now() >= NIGHT }); } catch (e) { fail(e); } $('open').disabled = false; };
+// The file must be exactly the one android/release.sh made and the site announces, so a test copy can't go out by mistake.
+$('file').onchange = async () => {
+  const f = $('file').files[0]; $('file').value = ''; if (!f) return; say('Putting it up. Keep this page open…', 1); const stay = (e) => e.preventDefault(); addEventListener('beforeunload', stay);
+  try {
+    const r = await fetch('/app/latest.json', { cache: 'no-store' }); if (!r.ok) return say('The site doesn\'t announce a version yet.'); const l = await r.json(), buf = await f.arrayBuffer();
+    const sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map((x) => x.toString(16).padStart(2, '0')).join(''); if (sha !== l.sha) return say('That isn\'t version ' + l.name + '. Pick THIRTY-at-RPR-' + l.name + '.apk.');
+    const b = F.writeBatch(db), parts = []; for (let i = 0; i * 9e5 < buf.byteLength; i++) { const id = sha.slice(0, 12) + '-' + i; parts.push(id); b.set(doc('appFiles', id), { b: F.Bytes.fromUint8Array(new Uint8Array(buf.slice(i * 9e5, (i + 1) * 9e5))) }); }
+    (now ? now.parts : []).filter((p) => !parts.includes(p)).forEach((p) => b.delete(doc('appFiles', p))); b.set(doc('appFiles', 'now'), { code: l.code, name: l.name, size: buf.byteLength, sha, parts, t: F.serverTimestamp() });
+    await b.commit(); say('Version ' + l.name + ' is up. The team can download it.');
+  } catch (e) { fail(e); } finally { removeEventListener('beforeunload', stay); }
+};
+document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--sky1').trim();
+</script>
+</body>
+</html>

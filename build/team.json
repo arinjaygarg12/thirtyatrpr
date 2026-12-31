@@ -1,0 +1,142 @@
+{
+  "note": "Who did what, from the 30@RPR Team group and GitHub. Read by build/splice.py for the Team app on /home-draft-1 and for CONTRIBUTORS.md. Add a line when somebody's idea, design, data or code is used.",
+  "people": [
+    {
+      "name": "Yatharth Shrivastava",
+      "github": "yatharth1011",
+      "did": [
+        "Made THIRTY@RPR and runs it.",
+        "Suggested a home page where each feature opens like its own small app, and led Map 1.",
+        "Chose the colourful block-game look of the home page draft."
+      ],
+      "link": {
+        "label": "Open Map 1",
+        "href": "/map-draft-1"
+      },
+      "e": "2026AIB1099"
+    },
+    {
+      "name": "Arinjay Garg",
+      "github": "arinjaygarg12",
+      "did": [
+        "Designed the first new home page, the Cockpit. The time slider, the “Back to now” button and the card for your current class on the home page draft come from it.",
+        "Found the file name that stopped the repo from cloning on Windows.",
+        "Suggested live open or closed status for food outlets, and drew a logo idea.",
+        "Suggested a lost and found page."
+      ],
+      "link": {
+        "label": "Open the Cockpit",
+        "href": "https://arinjaygarg12.github.io/thirtyatrpr/public/cockpit-preview.html"
+      },
+      "e": "2026MCB1513"
+    },
+    {
+      "name": "Piyush Tiwari",
+      "github": "i-am-programmer-9",
+      "did": [
+        "Had the idea of a campus map, made the first prototype, and built Map 2.",
+        "Also imagined the map in 3D. The block campus on the home page draft follows that.",
+        "Sent the project's first pull request.",
+        "Suggested the bus schedule.",
+        "Suggested that a squad shows up for everyone in it.",
+        "Asked for the phone number to be optional, so you can skip it, change it or take it off your profile.",
+        "Built the tour that shows new students around the app.",
+        "Asked for a light interface with fewer options on screen, and shared an attendance app worth learning from.",
+        "Looked into how Android warns people about new apps, and said the posters should show what people need most."
+      ],
+      "link": {
+        "label": "Open Map 2",
+        "href": "/map-draft-2"
+      },
+      "e": "2026ESB1487"
+    },
+    {
+      "name": "Yatharth Garg",
+      "github": "2026esb1501",
+      "did": [
+        "Suggested the attendance calculator: mark classes attended or missed, and see how many more you can miss.",
+        "Spotted missing roads on the map.",
+        "Suggested a short tour of the features that you can skip."
+      ],
+      "e": "2026ESB1501"
+    },
+    {
+      "name": "Prathmesh Jamdade",
+      "did": [
+        "Suggested private notes on each class, and links to course material such as lecture slides on Drive. Both are in the Timetable app on the home page draft.",
+        "Found and sent the institute's bus timings.",
+        "Suggested keeping track of your marks.",
+        "Sent the menus of Sohil Juice Corner and Kerala Canteen."
+      ],
+      "e": "2026MCB1555"
+    },
+    {
+      "name": "Arshdeep Singh",
+      "did": [
+        "Suggested marking attendance on a calendar, by tapping the day.",
+        "Suggested working from satellite imagery for the map."
+      ],
+      "e": "2026CHB1105"
+    },
+    {
+      "name": "Dikshant Kansal",
+      "did": [
+        "Suggested separate starting points for students and guests.",
+        "Suggested redrawing the map so it stays sharp, making it work on phones first, and showing the way from where you are.",
+        "Drew logo ideas."
+      ],
+      "e": "2026EEB1345"
+    },
+    {
+      "name": "Abhishek Yadav",
+      "did": [
+        "Ran the poll on how the interface should look, and pointed out parts of the new home page to take off for now.",
+        "Shared the Iota campus map with the team.",
+        "Spotted that the round porch of the Lecture Halls was missing its roof.",
+        "Suggested a place that tells you what's new in the app.",
+        "Made the first reveal videos.",
+        "Sent the menu of CSB ki Chai."
+      ],
+      "e": "2026AIB1003"
+    },
+    {
+      "name": "Varad",
+      "did": [
+        "Helped shape the food outlet idea: show whether a place is open right now, not only its timings.",
+        "Suggested an events tracker, and finding people to share a cab, train or flight with."
+      ]
+    },
+    {
+      "name": "Rohit",
+      "did": [
+        "Suggested a winter look for the site. The home page draft now shows the season through Ropar's real weather."
+      ]
+    },
+    {
+      "name": "Aavik",
+      "did": [
+        "Suggested a place to buy and sell on campus, where seniors can pass on notes, lab coats and study material."
+      ],
+      "e": "2026EEB1313"
+    },
+    {
+      "name": "Devansh",
+      "did": [
+        "Suggested sharing seniors' workshop and lab manuals with everyone."
+      ]
+    },
+    {
+      "name": "Aryan Patel",
+      "did": [
+        "Suggested comparing marks with the batch without names, and asked how to keep fake ones out.",
+        "Said the videos should show the Android app, not the browser."
+      ]
+    },
+    {
+      "name": "Parv Singla",
+      "did": [
+        "Our senior. Made the Iota campus map that the team used as a reference."
+      ]
+    }
+  ]
+}

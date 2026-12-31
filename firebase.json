@@ -3,6 +3,13 @@
     "public": "public",
     "cleanUrls": true,
     "trailingSlash": false,
+    "redirects": [
+      {
+        "source": "/fr",
+        "destination": "https://docs.google.com/document/d/1bY34jDlP5uINLKTH8oBxOWIvItYlEHXcew5EuSGbYcY/edit",
+        "type": 302
+      }
+    ],
     "ignore": [
       "firebase.json",
       "**/.*",
@@ -20,6 +27,33 @@
           {
             "key": "Cache-Control",
             "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "/home/@(campus.json|around.json|look.css|data.js|engine.js|shared.js|embed.js|world.js|app.js)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
+        ]
+      },
+      {
+        "source": "/icons/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=2592000"
+          }
+        ]
+      },
+      {
+        "source": "/@(teaser.webp|app-pictures/*)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=86400"
           }
         ]
       },
@@ -47,5 +81,8 @@
     "database": "(default)",
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
+  },
+  "database": {
+    "rules": "database.rules.json"
   }
 }

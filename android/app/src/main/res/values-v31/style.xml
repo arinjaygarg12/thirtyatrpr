@@ -1,0 +1,9 @@
+<resources>
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/sky</item>
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:statusBarColor">#00000000</item><item name="android:navigationBarColor">#00000000</item>
+        <item name="android:windowSplashScreenBackground">@color/sky</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_at</item>
+    </style>
+</resources>

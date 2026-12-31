@@ -1,0 +1,9 @@
+<resources>
+    <!-- Not a "Light" parent: phones with expanded dark mode repaint every app that calls itself light. The app has its own light and dark looks. -->
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/sky</item>
+        <item name="android:forceDarkAllowed" xmlns:tools="http://schemas.android.com/tools" tools:targetApi="29">false</item>
+        <item name="android:statusBarColor">#00000000</item><item name="android:navigationBarColor">#00000000</item>
+    </style>
+    <color name="sky">#1B1A38</color><color name="icon_back">#FFFFFF</color>
+</resources>

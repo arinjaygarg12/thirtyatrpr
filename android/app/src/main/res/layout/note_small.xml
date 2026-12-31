@@ -1,0 +1,5 @@
+<!-- Our own bar on the card of Android, which no app may fill. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content">
+    <ImageView android:id="@+id/note" android:layout_width="match_parent" android:layout_height="wrap_content" android:adjustViewBounds="true" android:scaleType="fitStart" android:importantForAccessibility="yes" />
+    <Chronometer android:id="@+id/clock" android:layout_width="wrap_content" android:layout_height="26dp" android:layout_gravity="end|center_vertical" android:layout_marginEnd="9dp" android:minWidth="50dp" android:paddingStart="8dp" android:paddingEnd="8dp" android:gravity="center" android:background="@drawable/plate" android:textStyle="bold" android:textSize="14dp" android:textColor="#1C1B3A" android:includeFontPadding="false" android:maxLines="1" android:visibility="gone" />
+</FrameLayout>

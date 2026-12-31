@@ -16,5 +16,9 @@ jobs:
         with:
           node-version: 20
 
+      # The pages behind the waiting page are built into .built/, which isn't in the repository, so build them before testing.
+      - name: Build
+        run: python3 build/splice.py
+
       - name: Run regression suite
         run: node build/verify_all.js

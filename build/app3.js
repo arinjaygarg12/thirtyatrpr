@@ -4,7 +4,7 @@ var DATA = THIRTY_DATA;
 var LS_KEY = 'thirtyatrpr_entry';
 var THEME_KEY = 'thirtyatrpr_theme'; // 'a' (frosted, default) or 'b' (solid)
 var HS_KEY = 'thirtyatrpr_hs_elective'; // course code, e.g. 'HS110', or '' if not chosen yet
-var CLASSES_START = '2026-08-03'; // no classes are scheduled before this date
+var CLASSES_START = (DATA.calendar && DATA.calendar.classesStart) || '2026-08-03'; // no classes are scheduled before this date
 
 // Personal display-name override for your own greeting only (e.g. official records list surname
 // first — "CHAUDHARI NISHTHA BHUPENDRAKUMAR" — so the naive first-token split shows "Chaudhari"
@@ -364,6 +364,7 @@ function examInfoFor(iso){
 // department's own PH101 lab schedule (230-min blocks, 9:00-12:50 / 2:00-5:50; the AI101 lab,
 // tagged with venue "LAB" rather than a "-LAB" subject suffix, is 2 hours).
 function classDuration(e){
+  if(e.mins) return e.mins;   // the timetable itself says how long
   // PH101 Lab Exam rounds (3x20-student exams + Project Submission & Viva) run a genuine 3-hour
   // block (2:00-5:00pm or 9:00am-12:00pm) — checked before the generic PH101-LAB rule below since
   // '-LAB' would otherwise never match these ('LABEXAM'/'LABPROJECT' don't contain a bare '-LAB').
@@ -468,6 +469,12 @@ function isCancelledOn(subject, iso, group, division, branch){
    always carries `branch` alongside it, so it can never fall into the "bare group label collides
    across branches" bug class this app has hit repeatedly (WP101-LAB, LS101, MA101-TUT). */
 DATA.liveOverlay = DATA.liveOverlay || [];
+// Data that names its term leaves out the reps' changes made for an earlier one (engine.js has the same rule).
+function thisTerm(o){
+  if(!DATA.term) return true;
+  var t = (o.show || o.hide || {}).temporal, a = DATA.calendar.rangeStart;
+  return !!t && (t.type === 'date' ? t.date >= a : t.type === 'week' ? t.end >= a : !!t.from && t.from >= a);
+}
 // 'entries' is /br's general-purpose scope: an explicit entry-number list compiled from whatever
 // students the BR picked (a division, an HS/IKS section, an entry range, a mix) — the roster is
 // static, so the list never drifts. all/branch/group stay for older docs and the common cases.
@@ -1240,7 +1247,7 @@ function kzPlanner(student){
 // assignments and tutorials, placed at fixed times from the start of the day (they never drift or roll over),
 // through End-Sem. Off by default, except for the Kaizen roadmap's own student, whose plan was built around 2 h.
 var SS_PREFS_KEY = 'thirtyatrpr_selfstudy_prefs';
-var SELF_STUDY_UNTIL = '2026-11-26';   // last day of End-Sem
+var SELF_STUDY_UNTIL = ((DATA.calendar && DATA.calendar.examWeeks) || []).reduce(function(m, w){ return w.end > m ? w.end : m; }, '2026-11-26');   // last day of End-Sem
 function ssPrefs(){
   var p = kzLoad(SS_PREFS_KEY, null) || {};
   var c = kzCourse(), member = !!(c && state.loginEntry && c.students.indexOf(state.loginEntry) !== -1);
@@ -2157,7 +2164,7 @@ function overlayUnavailable(why){
   if(OVERLAY_SYNC.ready) return;
   var c = kzLoad(OVERLAY_CACHE_KEY, null);
   if(c && c.docs && c.t && Date.now() - c.t < 864e5){
-    DATA.liveOverlay = c.docs;
+    DATA.liveOverlay = c.docs.filter(thisTerm);
     OVERLAY_SYNC.ready = true; OVERLAY_SYNC.cachedAt = c.t;
     var d = new Date(c.t);
     overlayBootLine('<br><span class="warn">[!!]</span> br edits offline ('+why+') &mdash; saved copy from '+
@@ -2265,7 +2272,7 @@ function renderTodayPanel(){
   var html = '';
   html += '<div class="panel-head'+(hasSwitch ? ' with-switch' : '')+'">'+
     '<div class="panel-head-line"><span class="prompt">$</span> '+(isToday?'today':fullDow(day.dow).toLowerCase())+' &mdash; '+
-      '<button class="date-open-cal" id="dayDateBtn" title="Open month view">'+dateLabel(day.d).toLowerCase()+', 2026</button>'+
+      '<button class="date-open-cal" id="dayDateBtn" title="Open month view">'+dateLabel(day.d).toLowerCase()+', '+day.d.slice(0, 4)+'</button>'+
       '</div>'+
       (hasSwitch ? '<button class="kz-switch'+(plainSwitch?' plain':'')+(showExtras?' on':'')+'" role="switch" aria-checked="'+showExtras+'"'+
         ' aria-label="'+(plainSwitch?'Show mess items':'Show mess and kaizen items')+'" title="'+(showExtras?'Hide':'Show')+(plainSwitch?' mess items':' mess &amp; kaizen items')+'" onclick="window.__toggleExtras()"><i></i></button>' : '')+
@@ -3800,7 +3807,7 @@ function groupTimeline(members, iso){
       var end = it.eMin == null ? it.sMin + 50 : it.eMin;
       busy[entry].push([it.sMin, end]);
       var slot = slots[it.sMin] || (slots[it.sMin] = {});
-      var row = slot[key] || (slot[key] = {title: it.title, venue: it.venue, eMin: end, color: it.color, who: []});
+      var row = slot[key] || (slot[key] = {title: it.title, code: (/^[A-Z]{1,4}\d{2,3}[A-Z]?/.exec(it.code || '') || [''])[0], venue: it.venue, eMin: end, color: it.color, who: []});
       if(row.who.indexOf(entry) === -1) row.who.push(entry);
     });
   });
@@ -4043,7 +4050,7 @@ document.addEventListener('thirty:overlay', function(){
   try { localStorage.setItem(OVERLAY_CACHE_KEY, JSON.stringify({ t: Date.now(), docs: docs })); } catch(e){}
   if(OVERLAY_SYNC.ready && sig === OVERLAY_SIG) return;
   OVERLAY_SIG = sig;
-  DATA.liveOverlay = docs;
+  DATA.liveOverlay = docs.filter(thisTerm);
   groupDaysCache = {};
   overlayArrived();
 });

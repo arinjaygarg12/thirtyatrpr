@@ -1,0 +1,35 @@
+{
+  "note": "What the /team page shows. Read by build/splice.py. When somebody takes one, put their name in \"taken\"; when it is in the app, take it out.",
+  "repo": "https://github.com/yatharth1011/thirtyatrpr",
+  "items": [
+    { "id": "marketplace", "name": "Marketplace", "icon": "shop", "c": "#ff9226", "kind": "build", "say": "Buy and sell on campus: seniors' notes, lab coats, cycles, drafters.", "by": "Aavik", "taken": "",
+      "first": ["A list of things, each with a photo and a price", "A form to put something up", "A button to call the seller"] },
+    { "id": "lost-and-found", "name": "Lost and found", "icon": "key", "c": "#2f86e0", "kind": "build", "say": "Lost your ID card or found someone's bottle? Post it here.", "by": "Arinjay Garg", "taken": "",
+      "first": ["Two lists: lost, and found", "What it is, where, when, and a photo", "Mark it as returned"] },
+    { "id": "events", "name": "Events", "icon": "ticket", "c": "#ee3d2d", "kind": "build", "say": "Every fest, talk and match in one place, so clubs can pick a free day.", "by": "Varad", "taken": "",
+      "first": ["A calendar of what's coming", "Time, place, and who's organising", "A form for clubs to add theirs"] },
+    { "id": "cab-sharing", "name": "Cab sharing", "icon": "cab", "c": "#ffc21a", "kind": "build", "say": "Going home the same day? Split the cab. Trains and flights too.", "by": "Varad", "taken": "",
+      "first": ["Where to, which day, what time", "Others going the same way", "Seats left, and a button to call"] },
+    { "id": "food-outlets", "name": "Food outlets", "icon": "mess", "c": "#35b44a", "kind": "build", "say": "Which outlets are open right now, before you walk there.", "by": "Arinjay Garg and Varad", "taken": "",
+      "first": ["All outlets, the open ones first", "When each one closes today", "A way to say one shut early"] },
+    { "id": "whats-new", "name": "What's new", "icon": "news", "c": "#8a4fd8", "kind": "build", "say": "A short list of what changed in the app, so nobody misses it.", "by": "Abhishek Yadav", "taken": "",
+      "first": ["The newest changes on top", "One picture and one line each", "Seen once, then out of the way"] },
+    { "id": "racing-game", "name": "Racing game", "icon": "flag", "c": "#14a098", "kind": "build", "say": "Race your friends around the campus map, past the real buildings.", "by": "Piyush", "taken": "", "first": ["One car you can drive on the campus roads", "One lap, with a timer", "Your best time saved"] },
+    { "id": "marks", "name": "Marks", "icon": "chart", "c": "#ff6fae", "kind": "build", "say": "Your quiz, mid-sem and end-sem marks in one place.", "by": "Prathmesh Jamdade", "taken": "",
+      "first": ["Add a mark, and what it was out of", "Your total in each course so far", "Saved only for you"],
+      "open": "Aryan Patel's question is still open: how could we compare with the batch when anyone can type in fake marks?" },
+    { "id": "social-media", "name": "Social media", "icon": "camera", "c": "#d63fa8", "kind": "help", "say": "Reels and posts for the reveal. Abhishek has made the first cuts.", "by": "", "taken": "",
+      "first": ["Record the Android app, not the browser", "Show one thing people need", "Keep it under 20 seconds"] },
+    { "id": "outlet-menus", "name": "Outlet menus", "icon": "findtime", "c": "#4b67e8", "kind": "help", "say": "What each outlet sells, for how much, and when it's open.", "by": "", "taken": "", "link": { "label": "Add it on GitHub", "href": "https://github.com/yatharth1011/thirtyatrpr/upload/main/sources/menus" },
+      "first": ["A photo of the menu where every price can be read", "Opening and closing time, and the day it stays shut", "Whether that outlet is still open"] },
+    { "id": "lab-material", "name": "Lab material", "icon": "flask", "c": "#1f8a3c", "kind": "help", "say": "Lab reports, workshop manuals and Semester 1 notes for everyone.", "by": "Devansh", "taken": "",
+      "first": ["Put the files on Google Drive", "Let anyone with the link open them", "Say which course each is for"] },
+    { "id": "try-it-out", "name": "Try it out", "icon": "bug", "c": "#c9502c", "kind": "help", "say": "Open every screen and tell us what's wrong, slow or confusing.", "by": "", "taken": "", "link": { "label": "Open the app", "href": "/home-draft-1" },
+      "first": ["Check your own timetable first", "Walk to a building you know", "Send a screenshot and a line"] }
+  ],
+  "ours": [
+    { "icon": "map", "name": "People on the campus map", "say": "See your squad on the map. You choose who can see you." },
+    { "icon": "exams", "name": "Class notes on every device", "say": "Your notes follow your account, as attendance now does." },
+    { "icon": "settings", "name": "Opening it to everyone", "say": "The last checks before the whole batch gets it." }
+  ]
+}

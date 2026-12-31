@@ -1,8 +1,8 @@
 """
 Derives the PH102 "Group 2" original lab-team allotment (12 teams of 5) from the
-roll-call order in `public/ph102/Friday Morn. G2.xlsx` (the "Exp. No." column marks
+roll-call order in `../Sem 1/PH102/site/Friday Morn. G2.xlsx` (the "Exp. No." column marks
 one new team every 5 rows), and pulls each student's name/branch from the master
-roster. Output feeds the seed data baked into public/ph102/teams/index.html — this
+roster. Output feeds the seed data baked into Sem 1/PH102/site/teams/index.html — this
 is a one-time historical fact, not something that needs to be re-run unless the
 original xlsx allotment itself changes.
 """
@@ -11,7 +11,7 @@ import openpyxl
 
 TEAM_SIZE = 5
 
-wb = openpyxl.load_workbook('public/ph102/Friday Morn. G2.xlsx', data_only=True)
+wb = openpyxl.load_workbook('../Sem 1/PH102/site/Friday Morn. G2.xlsx', data_only=True)
 ws = wb['Sheet1']
 
 rows = []

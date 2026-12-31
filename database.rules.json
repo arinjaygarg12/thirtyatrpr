@@ -1,0 +1,50 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "apk": {
+      "$day": {
+        "n": {
+          ".read": "auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@iitrpr.ac.in')",
+          ".write": "auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@iitrpr.ac.in') && $day == '' + (now - 28800000 - (now - 28800000) % 86400000) / 86400000 && newData.isNumber() && newData.val() == (data.exists() ? data.val() : 0) + 1 && newData.val() <= 800 && !data.parent().child('who').child(auth.uid).exists() && newData.parent().child('who').child(auth.uid).val() == true"
+        },
+        "who": {
+          "$uid": {
+            ".read": "auth != null && auth.uid == $uid",
+            ".write": "auth != null && auth.uid == $uid && !data.exists() && newData.val() == true && newData.parent().parent().child('n').val() == (data.parent().parent().child('n').exists() ? data.parent().parent().child('n').val() : 0) + 1"
+          }
+        }
+      }
+    },
+    "uses": {
+      "n": {
+        ".read": "auth != null && auth.token.email_verified == true && auth.token.email.toLowerCase().matches(/^(2026aib1045|2026aib1048|2026aib1083|2026aib1099|2026ceb1154|2026chb1105|2026csb1189|2026csb1252|2026eeb1313|2026eeb1341|2026eeb1345|2026eeb1352|2026epb1464|2026esb1487|2026esb1501|2026mcb1513|2026mcb1555|2026meb1641)@iitrpr[.]ac[.]in$/)",
+        "$kind": {
+          "$day": {
+            ".write": "auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@iitrpr.ac.in') && ($kind == 'all' || $kind == 'app' || $kind == 'get') && $day == '' + (now + 19800000 - (now + 19800000) % 86400000) / 86400000 && newData.isNumber() && newData.val() == (data.exists() ? data.val() : 0) + 1 && !data.parent().parent().parent().child('who').child($kind).child($day).child(auth.uid).exists() && newData.parent().parent().parent().child('who').child($kind).child($day).child(auth.uid).val() == true"
+          }
+        }
+      },
+      "who": {
+        "$kind": {
+          "$day": {
+            ".write": "auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@iitrpr.ac.in') && !newData.exists() && $day < '' + ((now + 19800000 - (now + 19800000) % 86400000) / 86400000 - 1)",
+            "$uid": {
+              ".write": "auth != null && auth.uid == $uid && !data.exists() && newData.val() == true && newData.parent().parent().parent().parent().child('n').child($kind).child($day).val() == (data.parent().parent().parent().parent().child('n').child($kind).child($day).exists() ? data.parent().parent().parent().parent().child('n').child($kind).child($day).val() : 0) + 1"
+            }
+          }
+        }
+      }
+    },
+    "walk": {
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email.endsWith('@iitrpr.ac.in')",
+      "$uid": {
+        ".write": "auth != null && auth.uid == $uid && auth.token.email_verified == true && auth.token.email.endsWith('@iitrpr.ac.in')",
+        ".validate": "newData.hasChildren(['e', 'p'])",
+        "e": { ".validate": "newData.isString() && auth.token.email.toUpperCase() == newData.val() + '@IITRPR.AC.IN'" },
+        "p": { ".validate": "newData.isString() && newData.val().length <= 48 && newData.val().matches(/^-?[0-9.]+,-?[0-9.]+,-?[0-9.]+,-?[0-9.]+,[01],(lhc|lhc1|aud|lib|sab)?$/)" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

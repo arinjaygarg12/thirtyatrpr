@@ -1,0 +1,26 @@
+// Checks what the sender (build/push.gs) decides to send, and that everyone who may be concerned by a change listens to a channel it uses. No network.
+const fs = require('fs'), vm = require('vm'), box = { console }; vm.createContext(box); vm.runInContext(fs.readFileSync(__dirname + '/push.gs', 'utf8'), box); const plan = (...a) => JSON.parse(JSON.stringify(box.plan(...a)));
+let bad = 0; const is = (what, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', what, ok ? '' : JSON.stringify(got)); };
+const now = Date.parse('2027-01-05T10:00:00Z'), n = (o) => ({ h: 'Hi', b: '', n: 'A B', to: 'G2', by: '2026AIB1099', f: 'x', at: '2027-01-05T09:59:50Z', ...o }), ch = (scope, u) => ({ hide: null, show: { scope }, updatedAt: u || '1' }), G2 = { type: 'group', branch: 'MCB', group: 'G2' };
+is('an announcement goes to its group, whatever the branch', plan({ a: n() }, {}, { begun: '1' }, now).news.map((x) => [x.topic, x.data.by]), [['g-G2', 'A B']]);
+is('and to everyone', plan({ a: n({ to: 'all' }) }, {}, { begun: '1' }, now).news.map((x) => x.topic), ['all']);
+is('once only', plan({ a: n() }, {}, { begun: '1', n_a: '5' }, now).news, []);
+is('not hours late', plan({ a: n({ at: '2027-01-05T08:00:00Z' }) }, {}, { begun: '1' }, now).news, []);
+is('the oldest first', plan({ a: n({ h: 'second' }), b: n({ h: 'first', at: '2027-01-05T09:59:00Z' }) }, {}, { begun: '1' }, now).news.map((x) => x.data.h), ['first', 'second']);
+is('the first time nothing old is told', plan({}, { x: ch(G2) }, {}, now).looks, []);
+let k = { begun: '1', ...plan({}, { x: ch(G2) }, {}, now).set };
+is('nothing new, nothing sent', plan({}, { x: ch(G2) }, k, now).looks, []);
+is('an edit is told', plan({}, { x: ch(G2, '2') }, k, now).looks, ['c-MCB-G2']);
+is('one that moved to another branch tells both', plan({}, { x: ch({ type: 'branch', branch: 'CSE' }, '2') }, k, now).looks, ['b-CSE', 'c-MCB-G2']);
+const u = plan({}, {}, k, now); is('an undone change tells the ones it was for', [u.looks, u.gone], [['c-MCB-G2'], ['c_x']]);
+is('a list inside one branch tells the branch', plan({}, { y: ch({ type: 'entries', entries: ['q'], branch: 'ME' }) }, { begun: '1' }, now).looks, ['b-ME']);
+is('a list across branches tells everyone, and only once', plan({}, { y: ch({ type: 'entries', entries: ['q'], branch: null }), z: ch(G2) }, { begun: '1' }, now).looks, ['all']);
+const got = (c) => ({ getResponseCode: () => c, getContentText: () => '{}' }), stops = (c, kept) => { try { box.docsOf(got(c), box.neverHad(kept)); return false; } catch (e) { return true; } };
+is('no change yet this semester is not a fault', stops(404, { begun: '1', n_a: '5' }), false);
+is('changes that vanish are', stops(404, k), true);
+is('nor is a refusal ever taken for empty', stops(403, {}), true);
+const D = JSON.parse(fs.readFileSync(__dirname + '/thirty_data.json', 'utf8')), rules = fs.readFileSync(__dirname + '/../firestore.rules', 'utf8');
+is('every branch rep may announce to their own group', D.batchReps.flatMap((r) => r.reps.filter((e) => !rules.includes(`'${e}': '${r.group}'`))), []);
+is('and is in it', D.batchReps.flatMap((r) => r.reps.filter((e) => D.roster[e].academicGroup !== r.group)), []);
+is('every channel name is one phones accept', Object.values(D.roster).filter((s) => s.academicGroup && !/^[A-Za-z0-9_-]{1,40}$/.test('c-' + s.branch + '-' + s.academicGroup)).length, 0);
+console.log(bad ? bad + ' FAILED' : 'ALL PUSH TESTS PASSED'); process.exit(bad ? 1 : 0);

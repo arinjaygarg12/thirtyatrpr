@@ -44,7 +44,7 @@ function escapeHtml(s){
 }
 
 /* ================= mirrored from app3.js ================= */
-var CLASSES_START = '2026-08-03';
+var CLASSES_START = (DATA.calendar && DATA.calendar.classesStart) || '2026-08-03';
 var TIME_ORDER = {
   '8.00 - 8.50': 480, '9.00 - 9.50': 540, '10.00 - 10. 50': 600, '10.00 - 10.50': 600,
   '11.00 - 11.50': 660, '12.00 - 12. 50': 720, '12.00 - 12.50': 720,
@@ -89,6 +89,7 @@ function ismpMatches(item, student){
   return item.groups.indexOf(student.ismpGroup) !== -1;
 }
 function classDuration(e){
+  if(e.mins) return e.mins;   // the timetable itself says how long
   if(/^PH101-LABEXAM/.test(e.subject) || e.subject === 'PH101-LABPROJECT') return 180;
   if(e.subject === 'PH101-EXTRA' || e.subject === 'PH101-REVIEW') return 60;
   // AI101's compulsory online class (D1/D2), Sun 25 Oct 2026 (11:00 AM-1:00 PM, Google Meet) is a 2-hour block.
@@ -145,7 +146,15 @@ var SUBJECT_COLORS_PAPER_DARK = {
   HS110:'#ec8fc0', HS111:'#e0c97a', HS112:'#8ccbe8', HS113:'#b796ea', IK101:'#6fd8ac'
 };
 var FALLBACK_COLORS_PAPER_DARK = ['#ec8f8b','#e6b07c','#e0c97a','#84dcb6','#84dcd8','#8ccbe8','#8fabe6','#b796ea','#ec8fc0'];
+// The campus home page sets data-look: its colours live in its stylesheet (--s-MA, ...), so they follow its light and dark themes.
+var HUES = ['AI111', 'HS110', 'HS111', 'HS112', 'HS113', 'MA', 'CY', 'PH', 'CS', 'AI', 'HS', 'IK', 'NO', 'TL', 'WP', 'NCC', 'LIFE'], HUE_AS = { HS: 'HS110', LIFE: 'NCC' };
 function subjectColor(code){
+  if(typeof document !== 'undefined' && document.documentElement && document.documentElement.hasAttribute && document.documentElement.hasAttribute('data-look')){
+    var id = String(code || '').toUpperCase(), sum = 0;
+    for(var n = 0; n < HUES.length; n++) if(id.indexOf(HUES[n]) === 0) return 'var(--s-' + (HUE_AS[HUES[n]] || HUES[n]) + ')';
+    for(n = 0; n < id.length; n++) sum = (sum * 31 + id.charCodeAt(n)) >>> 0;
+    return 'var(--s-f' + sum % 9 + ')';
+  }
   var isPaper = false;
   try { isPaper = (typeof document !== 'undefined' && document.body && document.body.getAttribute('data-theme') === 'paper') || (typeof localStorage !== 'undefined' && localStorage.getItem('thirtyatrpr_color_theme') === 'paper'); } catch(e){}
   var isPaperDark = (typeof document !== 'undefined' && !!document.body && document.body.getAttribute('data-theme') === 'paper-dark') || (typeof localStorage !== 'undefined' && localStorage.getItem('thirtyatrpr_color_theme') === 'paper-dark');
@@ -232,7 +241,13 @@ function overlayHideFor(subject, iso, student, sMin, exclude){
   }
   return null;
 }
-function setOverlay(list){ DATA.liveOverlay = list || []; dayCache = {}; occCache = {}; overlayVersion++; }
+// Data that names its term (build/sem2.json) leaves out the reps' changes made for an earlier one. App3.js has the same rule.
+function thisTerm(o){
+  if(!DATA.term) return true;
+  var t = (o.show || o.hide || {}).temporal, a = DATA.calendar.rangeStart;
+  return !!t && (t.type === 'date' ? t.date >= a : t.type === 'week' ? t.end >= a : !!t.from && t.from >= a);
+}
+function setOverlay(list){ DATA.liveOverlay = (list || []).filter(thisTerm); dayCache = {}; occCache = {}; overlayVersion++; }
 var overlayVersion = 0;
 
 /* ================= one student's day ================= */
@@ -247,7 +262,7 @@ function itemFromEntry(e, iso, source, student){
     subject: e.subject, title: name || e.subject, code: name ? e.subject : null,
     sMin: sMin !== undefined ? sMin : null, eMin: sMin !== undefined ? sMin + dur : null,
     venue: e.venue || null, category: e.category || null, color: subjectColor(e.subject),
-    source: source, contributedBy: e.contributedBy || null, link: e.link || null
+    source: source, contributedBy: e.contributedBy || null, link: e.link || null, linkLabel: e.linkLabel || null, ta: e.ta || null
   };
   if(source === 'override' && (it.category === 'Exam' || it.category === 'Quiz') && student){
     var seat = DATA.examSeating && DATA.examSeating[iso] && DATA.examSeating[iso][student.entry];
@@ -255,6 +270,7 @@ function itemFromEntry(e, iso, source, student){
       it.baseVenue = it.venue;
       it.venue = seat.room + (seat.seat ? ' · Seat ' + seat.seat : '');
       it.seatRoom = seat.room; it.seat = seat.seat || null;
+      if(seat.contributedBy) it.contributedBy = seat.contributedBy;
     }
   }
   return it;
@@ -335,16 +351,17 @@ function studentDay(student, iso, opts){
         el.sessions.forEach(function(s){
           if(s.day !== ctx.classWd) return;
           var sMin = TIME_ORDER[s.time];
-          keep({ subject: el.code, title: el.code + ' — ' + el.title + (hpGroup ? ' · progress session, Group ' + student.hs113Group : ''), code: el.code,
+          keep({ subject: el.code, title: el.code + ' — ' + el.title + (hpGroup ? ' · project progress session, Group ' + student.hs113Group : ''), code: el.code,
             sMin: sMin !== undefined ? sMin : null, eMin: sMin !== undefined ? sMin + 50 : null,
             venue: (s.venueByBranch && s.venueByBranch[student.branch]) || s.venue || null,
-            category: 'HS/IKS', color: subjectColor(el.code), source: 'elective', contributedBy: hpGroup ? hp.contributedBy : (el.contributedBy || null) });
+            category: 'HS/IKS', color: subjectColor(el.code), source: 'elective', instructor: el.instructor || null, contributedBy: hpGroup ? hp.contributedBy : (el.contributedBy || null) });
         });
       });
     }
   }
   overrideRaw.forEach(function(e){
-    if(!ttMatches(e, student) || labOccupiedByExam(e, iso) || isCancelledOn(e.subject, iso, e.group, e.division, e.branch)) return;
+    // A cancellation is of the weekly class. It must not take its own replacement, moved to later that day, along with it.
+    if(!ttMatches(e, student) || labOccupiedByExam(e, iso)) return;
     keep(itemFromEntry(e, iso, 'override', student));
   });
   if(classesStarted){
@@ -368,6 +385,10 @@ function studentDay(student, iso, opts){
       if(r.movedFrom) it.venueMovedFrom = r.movedFrom;
     }
     it.uid = [it.source, it.subject || it.title, it.sMin, it.eMin, (it.seatRoom ? (it.baseVenue || '') : (it.venue || '')), it.overlayId || ''].join('|');
+    // The timetable gives CS100's lab no room, or only "LAB": it is the CS Lab, in the CS Block. (After uid, so nothing saved against the class is lost.)
+    if(/^CS100/.test(it.subject || '') && (it.venue ? /^LAB$/i.test(it.venue) : /LAB/.test(it.subject) && it.category !== 'Exam')) it.venue = 'CS Lab';
+    // Semester 2's Chemistry lab is in the CY Block and its Physics lab in the EE Block; an AI101 lab with no lecture room is in the CS Block (Yatharth).
+    if(DATA.dates && !it.venue && /^(CY101|PH102|AI101)-LAB$/.test(it.subject || '')) it.venue = { CY101: 'CY Lab', PH102: 'Physics Lab', AI101: 'CS Lab' }[it.subject.slice(0, 5)];
   });
   function bySMin(a, b){ return (a.sMin == null ? 9999 : a.sMin) - (b.sMin == null ? 9999 : b.sMin); }
   items.sort(bySMin); hidden.sort(bySMin);
@@ -898,7 +919,8 @@ function diversifySlots(sorted, maxResults, perDay){
 var VENUE_ALIAS = { 'SENATE': 'SENATEHALL', 'AUDI': 'AUDITORIUM', 'SCR107': 'SRC107' };
 function venueKey(raw){
   var k = String(raw || '').trim().toUpperCase().replace(/[\s-]+/g, '');
-  return VENUE_ALIAS[k] || k;
+  var m = /^M0?([1-6])$/.exec(k);   // the lecture halls' other names: M1 to M6 are SRC-001 to SRC-006 (DATA.venueLegend says so too)
+  return m ? 'SRC00' + m[1] : VENUE_ALIAS[k] || k;
 }
 // Not bookable single rooms: 'LAB' is a generic placeholder, 'G12' a data artifact (see merge.py),
 // 'L/P' the institute sheet's "lab/practical" marker, exam seating strings are per-student seats.
@@ -910,7 +932,7 @@ function venueUsable(raw){
 // A venue string can name several real rooms ("SRC-003 (TA Group 1) or SRC-004 (TA Group 2), LHC",
 // "SRC-003 / SRC-004, LHC") — book each room it names. Strings that name no standard room code
 // ("CSE Building", "Lab A-237", "B004, Har Gobind Khorana Block…") are kept whole as their own room.
-var ROOM_CODE_RE = /\b(SRC|SCR|EE|CS|CY|ME|S)-?(\d{1,3}|SH)\b/gi;
+var ROOM_CODE_RE = /\b((?:SRC|SCR|EE|CS|CY|ME|S)-?(?:\d{1,3}|SH)|M-?[1-6])\b/gi;
 function venueParts(raw){
   if(!raw) return [];
   var found = String(raw).match(ROOM_CODE_RE);
@@ -1272,13 +1294,21 @@ function timelineBar(blocks, opts){
   return '<div class="tl'+(opts.mini ? ' mini' : '')+'">'+html+marker+'</div>';
 }
 
+// Something was just saved that phones should hear about: wakes the sender (build/push.gs), which reads the database itself, so there is nothing
+// to say to it. Not reaching it is no harm: it also looks by itself every five minutes. Settles with what it sent, or null.
+var SENDER = 'https://script.google.com/macros/s/AKfycbwu44TnhFyC36NMRsyNLXi4WRba_jQzEXTH0Va00wVaYV578Ri6OXvcNeWMW15lquvDaA/exec', nudging = null;
+function nudge(){
+  if(!SENDER || location.hostname !== 'thirtyatrpr.web.app') return Promise.resolve(null);
+  return nudging = nudging || new Promise(function(r){ setTimeout(r, 1200); }).then(function(){ nudging = null; return fetch(SENDER, { method: 'POST', body: '' }); }).then(function(r){ return r.json(); }).catch(function(){ return null; });   // a few saves in a row are one call
+}
+
 return {
-  DATA: DATA, ROSTER: ROSTER, INDEX: INDEX, N: N, UNITS: UNITS, UNIT_BY_ID: UNIT_BY_ID, KINDS: KINDS, ATOMS: ATOMS,
+  nudge: nudge, instant: !!SENDER, DATA: DATA, ROSTER: ROSTER, INDEX: INDEX, N: N, UNITS: UNITS, UNIT_BY_ID: UNIT_BY_ID, KINDS: KINDS, ATOMS: ATOMS,
   BRANCH_NAMES: BRANCH_NAMES, bshort: bshort, seatListHtml: seatListHtml, ALL_VENUES: ALL_VENUES, TIME_ORDER: TIME_ORDER,
   isoToDate: isoToDate, addDaysISO: addDaysISO, weekdayNameOf: weekdayNameOf, todayISO: todayISO, nowMinutes: nowMinutes,
   dateLabel: dateLabel, toHHMM: toHHMM, weekRange: weekRange, titleCase: titleCase, escapeHtml: escapeHtml, WEEKDAYS: WEEKDAYS,
   courseName: courseName, subjectColor: subjectColor, classDuration: classDuration, ttMatches: ttMatches,
-  setOverlay: setOverlay, overlayScopeMatches: overlayScopeMatches, overlayAppliesOnDate: overlayAppliesOnDate,
+  setOverlay: setOverlay, thisTerm: thisTerm, overlayScopeMatches: overlayScopeMatches, overlayAppliesOnDate: overlayAppliesOnDate,
   studentDay: studentDay, busyIntervals: busyIntervals, overlaps: overlaps, dayContext: dayContext,
   maskOf: maskOf, sameSet: sameSet, intersect: intersect, describe: describe, describeStructural: describeStructural,
   evalSelection: evalSelection, queryEval: queryEval, queryText: queryText, supersetsOf: supersetsOf, subsetsOf: subsetsOf, atomsIn: atomsIn,

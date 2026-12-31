@@ -172,6 +172,12 @@ function assert(cond, msg) {
 // ==================== Scenarios ====================
 // Add new scenarios below as features are added/changed. Keep each one self-contained.
 
+// The home page as one text again: splice.py moves its big parts into public/home/.
+function homePage(){
+  const fs = require('fs'), pub = require('path').join(__dirname, '../public'), part = (u) => () => fs.readFileSync(pub + u, 'utf8');
+  return fs.readFileSync(pub + '/home-draft-1.html', 'utf8').replace(/<script src="(\/home\/\w+\.js)\?v=\w+"><\/script>/g, (m, u) => '<script>\n' + part(u)() + '</script>').replace(/<link rel="stylesheet" href="(\/home\/\w+\.css)\?v=\w+">/g, (m, u) => '<style>\n' + part(u)() + '</style>');
+}
+
 allPass &= runScenario('sanity: boot as a normal AIDE student, greeting shows their name', '2026AIB1001', {}, (win, doc) => {
   const dbg = win.__debug;
   assert(dbg.state.student.entry === '2026AIB1001', 'booted as the right student');
@@ -718,7 +724,7 @@ function runSpectateScenario(name, testFn){
   try {
     // spectate.js now runs on the shared engine (build/engine.js) + picker (build/picker.js),
     // spliced in ahead of it on the real page — load them in the same order here.
-    const spectateJs = ['engine.js', 'picker.js', 'monthpick.js', 'spectate.js'].map((f) => fs.readFileSync(path.join(BASE, f), 'utf8')).join('\n');
+    const spectateJs = ['engine.js', 'deck.js', 'dayblocks.js', 'picker.js', 'monthpick.js', 'spectate.js'].map((f) => fs.readFileSync(path.join(BASE, f), 'utf8')).join('\n');
     const sandbox = { console, Uint8Array, WeakMap };
     sandbox.window = sandbox;
     sandbox.document = { addEventListener(){} }; // init() only runs on DOMContentLoaded, never fired here
@@ -860,6 +866,10 @@ allPass &= runSpectateScenario('venueOccupancyForDate marks SENATE HALL busy dur
   assert(hit.occupants.some((o) => o.subject === 'MA101'), 'occupied by MA101: ' + JSON.stringify(hit.occupants));
   const freeEarlier = sp.freeVenuesAt(iso, 480, 530); // 8:00-8:50 AM
   assert(freeEarlier.some((v) => v.key === sp.venueKey('SENATE HALL')), 'SENATE HALL is free an hour earlier, outside the class: ' + JSON.stringify(freeEarlier.map((v) => v.name)));
+});
+allPass &= runSpectateScenario('M1 to M6 and SRC-001 to SRC-006 are the same six rooms', (sp) => {
+  for (const n of [1, 2, 3, 4, 5, 6]) for (const v of ['M' + n, 'm-' + n, 'SRC-00' + n]) assert(sp.venueKey(v) === 'SRC00' + n, v + ' -> ' + sp.venueKey(v));
+  assert(sp.venueKey('ME-1') === 'ME1' && sp.venueKey('M51') === 'M51', 'other rooms keep their own names');
 });
 allPass &= runSpectateScenario('ALL_VENUES excludes the generic "LAB" placeholder and the G12 venue-field data artifact', (sp) => {
   assert(!sp.ALL_VENUES.some((v) => v.key === 'LAB'), 'LAB is not a real bookable room, excluded: ' + JSON.stringify(sp.ALL_VENUES.map((v) => v.key)));
@@ -1653,8 +1663,9 @@ allPass &= runSpectateScenario('loader numbers on /spectate and /br (students, g
   const reps = {}; (D.batchReps || []).forEach((r) => r.reps.forEach((e) => { reps[e] = 1; }));
   const want = { students: E.N, groups: units.filter((u) => u.level === 'group').length, rooms: E.ALL_VENUES.length, reps: Object.keys(reps).length,
     branches: units.filter((u) => u.level === 'branch').map((u) => u.label) };
-  const spec = fs.readFileSync(path.join(BASE, '..', 'public', 'spectate.html'), 'utf8');
-  const br = fs.readFileSync(path.join(BASE, '..', 'public', 'br', 'index.html'), 'utf8');
+  const shut = fs.readFileSync(path.join(BASE, '../public/spectate.html'), 'utf8').length < 600;   // behind the waiting page: the real pages are in .built/
+  const spec = fs.readFileSync(path.join(BASE, shut ? '../.built/spectate.html' : '../public/spectate.html'), 'utf8');
+  const br = fs.readFileSync(path.join(BASE, shut ? '../.built/br.html' : '../public/br/index.html'), 'utf8');
   const num = (html, re) => { const m = html.match(re); assert(m, 'found in built page: ' + re); return Number(m[1]); };
   assert(num(spec, /--to:(\d+)"><\/b> students/) === want.students, 'students ' + want.students);
   assert(num(spec, /--to:(\d+);--d:\.4s"><\/b> groups/) === want.groups, 'groups ' + want.groups);
@@ -1667,7 +1678,7 @@ allPass &= runSpectateScenario('loader numbers on /spectate and /br (students, g
   assert(want.students === Object.keys(D.roster).length && want.groups === 12 && want.branches.length === 12, 'sanity: 698-style roster, 12 groups, 12 branches');
 });
 allPass &= (function(){
-  const html = fs.readFileSync(path.join(BASE, '..', 'public', 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(BASE, fs.readFileSync(path.join(BASE, '../public/spectate.html'), 'utf8').length < 600 ? '../.built/index.html' : '../public/index.html'), 'utf8');
   const m = html.match(/var __QUOTES = (\[[\s\S]*?\]);/);
   let ok = !!m, why = 'quotes table present';
   if (ok) {
@@ -1764,5 +1775,398 @@ allPass &= runScenario('festive greetings: Dhanteras, Roop Chaudas, Deepawali, G
   }
 });
 
-console.log(allPass ? '\nALL SCENARIOS PASSED' : '\nSOME SCENARIOS FAILED');
-process.exit(allPass ? 0 : 1);
+
+// Google's own letter pictures give way to a portrait of the person's character; real photos stay
+allPass &= (function(){
+  const name = 'Photos: a letter picture is told from a real photo, and every way to sit is one the server keeps';
+  try {
+    const sandbox = { console, Uint8Array, WeakMap }; sandbox.window = sandbox; vm.createContext(sandbox);
+    vm.runInContext(dataJs + '\n' + ['engine.js', 'home.js'].map((f) => fs.readFileSync(path.join(BASE, f), 'utf8')).join('\n'), sandbox);
+    const n = 48, pic = (f) => { const d = new Uint8Array(n * n * 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) d.set([...f(x, y), 255], (y * n + x) * 4); return d; };
+    const letter = (bg) => pic((x, y) => { const on = (x > 16 && x < 21) || (x > 27 && x < 32) || (y > 22 && y < 26 && x > 16 && x < 32), edge = x === 16 || x === 21; const k = y < 12 || y > 36 ? 0 : on ? 1 : edge ? .5 : 0; return bg.map((v) => Math.round(v + (255 - v) * k)); });
+    const L = sandbox.__home.isLetter;
+    for (const bg of [[0, 121, 107], [123, 31, 162], [230, 81, 0], [84, 110, 122], [194, 24, 91]]) assert(L(letter(bg), n), 'a letter on ' + bg + ' was taken for a photo');
+    assert(!L(pic((x, y) => [120 + x, 90 + y * 2, 60 + ((x * 7 + y * 13) % 60)]), n), 'a photo was taken for a letter');
+    assert(!L(pic((x, y) => Math.hypot(x - 24, y - 26) < 13 ? [196, 140, 110] : [0, 121, 107]), n), 'a face on a plain wall was taken for a letter');
+    assert(!L(pic(() => [30, 90, 160]), n), 'a plain colour was taken for a letter'); assert(!L(pic(() => [255, 255, 255]), n), 'white was taken for a letter');
+    const src = fs.readFileSync(path.join(BASE, 'home.js'), 'utf8'), sits = vm.runInNewContext('(' + src.slice(src.indexOf('var SITS = ') + 11, src.indexOf(', FACE_OK')) + ')');
+    assert(sits.length === 5 && !sits[4].some((l) => typeof l[1] === 'number') && sits.every((l) => l.length > 1 && l.length <= 36), 'every choice has to fit one letter');
+    const arms = src && fs.readFileSync(path.join(BASE, 'world.js'), 'utf8'); for (const w of sits[1]) assert(new RegExp('\\b' + w[1] + ':').test(arms), 'the campus has no pose called ' + w[1]);
+    const C = sandbox.__home.onComputer, ua = (u, p, t) => ({ userAgent: u, platform: p, maxTouchPoints: t || 0 });
+    assert(C(ua('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel')) && C(ua('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Win32', 10)), 'a computer has to be told about the app');
+    assert(!C(ua('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 'iPhone', 5)) && !C(ua('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 5)) && !C(ua('Mozilla/5.0 (Linux; Android 16)', 'Linux armv8l', 5)), 'never on an iPhone, an iPad or a phone');
+    assert(sandbox.__home.six('02301') === '02301g' && sandbox.__home.six('00020') === '00020g' && sandbox.__home.six('00003') === '00001w' && sandbox.__home.six('00005') === '00003g' && sandbox.__home.six('') === '00000g', 'photos chosen with the first five letters stay as they were');
+    console.log('PASS: ' + name);
+    return true;
+  } catch (e) { console.log('FAIL: ' + name + '\n  ' + e.message); return false; }
+})();
+
+// Home page draft: attendance follows the UG handbook (75% of classes held; lectures, tutorials and labs together)
+allPass &= (function(){
+  const name = 'Home draft: attendance counts and "can miss" follow the 75% rule, exams are not classes';
+  try {
+    const sandbox = { console, Uint8Array, WeakMap };
+    sandbox.window = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(dataJs + '\n' + ['engine.js', 'home.js'].map((f) => fs.readFileSync(path.join(BASE, f), 'utf8')).join('\n'), sandbox);
+    const H = sandbox.__home, mk = (n) => Array.from({ length: n }, (_, i) => ({ key: 'k' + i, iso: '2026-08-' + String(i + 1).padStart(2, '0'), s: 480, e: 530, code: 'X' }));
+    const calc = (n, marks, iso) => H.attendance(mk(n), marks, iso, 600)[0];
+    let c = calc(20, { k0: 'a', k1: 'm', k2: 'x' }, '2026-08-05');
+    assert(c.total === 19 && c.a === 1 && c.m === 1 && c.unmarked === 2 && c.ahead === 15 && c.pct === 50, 'counts: ' + JSON.stringify(c));
+    assert(c.canMiss === 3, '19 held needs 15, so 4 misses in all and 3 left: ' + c.canMiss);
+    assert(calc(20, {}, '2026-08-01').canMiss === 5, 'exactly 75% of 20 is allowed');
+    c = calc(4, { k0: 'm', k1: 'm' }, '2026-08-03');
+    assert(c.canMiss === -1, '2 of 4 missed puts 75% out of reach');
+    for (const e of Object.keys(H.DATA.roster)) {
+      const list = H.sessionsOf(H.DATA.roster[e]);
+      assert(list.length > 100, e + ' has too few classes: ' + list.length);
+      assert(new Set(list.map((s) => s.key)).size === list.length, e + ' has two classes with one key');
+      assert(!list.some((s) => /SEM|QUIZ|EXAM|VIVA/.test(s.key)), e + ' counts an exam as a class');
+    }
+    console.log('PASS', name);
+    return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message); return false; }
+})();
+
+// The home page draft runs the dashboard's own code (build/share.py): its built page must give the same days and squads.
+allPass &= (function(){
+  const name = 'Home draft: same timetable, meals, study blocks and squads as the dashboard, with live changes too';
+  try {
+    const page = homePage();
+    const shared = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((t) => t.includes('var SHARED = '));
+    const A = makeSandbox(), B = makeSandbox();
+    const seed = (sb) => { sb.localStorage.setItem('thirtyatrpr_mess_items', 'on'); };
+    seed(A); seed(B);
+    vm.runInContext(combinedSrc, A);
+    const dbg = A.__debug, roster = dbg.DATA.roster, entries = Object.keys(roster);
+    dbg.bootApp(roster[entries[0]]);
+    vm.runInContext([rolesJs, dataJs, shared].join('\n;\n') + '\n;window.__S = SHARED({ paint: function(){} }); window.__D = THIRTY_DATA;', B);
+    const S = B.__S;
+    S.state.TODAY = dbg.state.TODAY; Object.assign(S.settings, JSON.parse(JSON.stringify(dbg.state.settings || {})));
+    const on = { type: 'date', date: '2026-11-09' }, all = { type: 'all' };
+    const doc = { id: 'x', hide: { subject: 'MA101', scope: all, temporal: on }, show: { subject: 'MA101', title: 'MA101', startMin: 1140, endMin: 1190, venue: 'LHC-1', scope: all, temporal: on }, createdBy: '2026AIB1099' };
+    let n = 0;
+    for (const live of [[], [doc]]) {
+      for (const sb of [A, B]) (sb.__D || dbg.DATA).liveOverlay = live;
+      S.fresh();
+      for (let i = 0; i < entries.length; i += 29) {
+        const e = entries[i];
+        dbg.state.student = roster[e]; S.state.student = B.__D.roster[e]; dbg.state.loginEntry = S.state.loginEntry = e;
+        const a = dbg.buildDays(roster[e]), b = S.buildDays(B.__D.roster[e]);
+        assert(a.length > 100 && a.length === b.length, e + ' days: ' + a.length + ' and ' + b.length);
+        for (let k = 0; k < a.length; k++) assert(JSON.stringify(a[k]) === JSON.stringify(b[k]), e + ' ' + a[k].d + '\n' + JSON.stringify(a[k]) + '\n' + JSON.stringify(b[k]));
+        n += a.length;
+      }
+    }
+    const four = [entries[3], entries[200], entries[400], entries[600]];
+    for (const iso of ['2026-08-12', '2026-10-06', '2026-11-09']) assert(JSON.stringify(dbg.groupTimeline(four, iso)) === JSON.stringify(S.groupTimeline(four, iso)), 'squad on ' + iso);
+    assert(n > 5000, 'compared ' + n + ' days');
+    console.log('PASS', name);
+    return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 1500)); return false; }
+})();
+
+// Every student, on the days something unusual happened: the draft's rows (engine.js) against the dashboard's (app3.js).
+allPass &= (function(){
+  const name = 'Home draft: classes, rooms, links, teachers and credits match the dashboard for every student on the unusual days';
+  try {
+    const A = makeSandbox(), B = makeSandbox(); vm.runInContext(combinedSrc, A); const dbg = A.__debug, R = dbg.DATA.roster; dbg.bootApp(R[Object.keys(R)[0]]);
+    vm.runInContext(dataJs + '\n' + fs.readFileSync(path.join(BASE, 'engine.js'), 'utf8') + '\n;window.__E = ENGINE;', B); const E = B.__E;
+    const days = Object.keys(dbg.DATA.dateOverrides), row = (t) => [t.sMin, t.eMin, t.venue || '', t.venueMovedFrom || '', t.ta || '', t.materialLink || t.link || '', t.linkLabel || '', t.contributedBy || ''].join('|');
+    let n = 0, quiet = 0;
+    Object.keys(R).forEach((e, i) => {
+      if (i % 5) return; dbg.state.student = R[e]; dbg.state.loginEntry = e;
+      dbg.buildDays(R[e]).filter((d) => days.includes(d.d)).forEach((d) => {
+        const a = d.items.filter((t) => !['group', 'common', 'sport', 'electivePick'].includes(t.type) && !t.selfCourse && !t.kaizenCode && !/^(MESS|SELF-STUDY)$/.test(t.code || '')).map((t) => t.venue === 'LAB' && t.eMin - t.sMin === 180 /* only CS100's: AI101's is two hours */ ? Object.assign({}, t, { venue: 'CS Lab' }) : t).map(row).sort();
+        const b = E.studentDay(E.DATA.roster[e], d.d).items.filter((t) => t.source !== 'ismp').map(row).sort();
+        assert(JSON.stringify(a) === JSON.stringify(b), e + ' ' + d.d + '\n' + a + '\n' + b); n += a.length; quiet += !a.length;
+      });
+    });
+    assert(n > 5000, 'compared ' + n + ' classes');
+    assert(E.studentDay(E.DATA.roster['2026MCB1523'], '2026-09-15').items.some((t) => t.subject === 'MA101-TUT' && t.sMin === 1080), 'a tutorial moved to later the same day is lost');
+    E.DATA.term = 'x'; const keep = E.DATA.calendar.rangeStart; E.DATA.calendar.rangeStart = '2026-12-01';
+    assert([{ show: null, hide: { temporal: { type: 'recurring', weekday: 'Monday' } } }, { hide: { temporal: { type: 'date', date: '2026-11-02' } } }].every((o) => !E.thisTerm(o)) && E.thisTerm({ show: { temporal: { type: 'recurring', weekday: 'Monday', from: '2027-01-11' } } }), 'changes from an earlier term');
+    E.DATA.calendar.rangeStart = keep;
+    console.log('PASS', name);
+    return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 900)); return false; }
+})();
+
+// While / is the waiting page, nobody may take semester 1 for semester 2.
+allPass &= (function(){
+  const name = 'Waiting page: / holds no timetable and names no draft; the old pages lead to it; the team pages stay open';
+  try {
+    const pub = (f) => fs.readFileSync(path.join(BASE, '../public/' + f), 'utf8'), src = fs.readFileSync(path.join(BASE, 'splice.py'), 'utf8');
+    if (!/^TEASER = True/m.test(src) || /^LAUNCH = True/m.test(src)) { console.log('PASS', name, '(off)'); return true; }
+    const t = pub('index.html');
+    assert(!t.includes('THIRTY_DATA') && !/20\d\d[A-Z]{3}\d{4}/.test(t), 'the waiting page holds student data');
+    assert(t.includes('/teaser.webp') && fs.existsSync(path.join(BASE, '../public/teaser.webp')) && !/draft-1|campus|WORLD|__START__/i.test(t), 'it gives the new page away');
+    [...t.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((m) => new vm.Script(m[1]));
+    ['classic.html', 'dashboard-app-preview.html', 'spectate.html', 'spectate/index.html', 'br/index.html'].forEach((f) => { const h = pub(f); assert(h.length < 600 && h.includes("location.replace('/')"), f + ' does not lead to the waiting page'); });
+    ['home-draft-1.html', 'map-draft-1.html'].forEach((f) => assert(pub(f).length > 1e4 && !pub(f).includes("location.replace('/')"), f + ' is closed'));
+    console.log('PASS', name);
+    return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message); return false; }
+})();
+
+// The home draft holds semester 2 only: no semester 1 classes, exams or personal courses, and its apps cope without a timetable.
+allPass &= (function(){
+  const name = 'Home draft: semester 2 data only, with the official dates and nobody\'s personal courses';
+  try {
+    const page = homePage(), all = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+    const sb = makeSandbox(); vm.runInContext(all.find((t) => t.includes('var THIRTY_DATA = ')) + '\n' + fs.readFileSync(path.join(BASE, 'engine.js'), 'utf8') + '\n' + fs.readFileSync(path.join(BASE, 'home.js'), 'utf8').replace("typeof document === 'undefined'", 'true'), sb);
+    const D = sb.__home.DATA, E = sb.__home.ENGINE;
+    assert(!D.debug && D.sequentialCourses.length === 0 && !/CS229|\bCS50(x|\b)|2026-(0[7-9]|1[01])-/.test(JSON.stringify(Object.assign({}, D, { meta: 0, mess: 0, outlets: 0 }))), 'semester 1 or personal data is left in');
+    assert(Object.keys(D.roster).length > 400, 'the roster is missing');
+    for (const [id, m] of Object.entries(D.outlets)) assert(/^\d{4}-\d\d-\d\d$/.test(m.seen) && m.groups.every((g) => g.items.length && g.items.every((x) => x.length === (g.sizes ? g.sizes.length + 1 : 2) && x.slice(1).every((c) => c === null || (Number.isInteger(c) && c > 0 && c < 1000)))), 'the menu of ' + id + ' has a wrong row');
+    for (const [iso, wd] of [['2027-01-05', 'Tuesday'], ['2027-02-26', 'Friday'], ['2027-04-17', 'Saturday'], ['2027-04-30', 'Friday'], ['2027-05-03', 'Monday']]) assert(E.weekdayNameOf(iso) === wd, iso + ' is not a ' + wd);
+    assert(!E.dayContext('2027-01-04').baseClasses && E.dayContext('2027-01-05').baseClasses && !E.dayContext('2027-01-26').baseClasses && E.dayContext('2027-02-25').classWd === 'Friday', 'class days');
+    const old = fs.readFileSync(path.join(BASE, '../public/home/sem1.js'), 'utf8'); assert(!/CS229|CS50x/.test(old), 'personal courses in the debug copy');
+    console.log('PASS', name);
+    return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 800)); return false; }
+})();
+
+// (ME101 is the one branch course the sheet gives no tutorial.)
+// Semester 2 as the Academic Section mailed it: every student has their courses, nobody has two at once whichever elective they take, and every room is one we know.
+allPass &= (function(){
+  const name = 'Semester 2 timetable: everyone has their courses, no two at once, and every room is known';
+  try {
+    const all = [...homePage().matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), sb = makeSandbox(); vm.runInContext(all.find((t) => t.includes('var THIRTY_DATA = ')) + '\n' + fs.readFileSync(path.join(BASE, 'engine.js'), 'utf8') + '\n;this.E = ENGINE;', sb);
+    const E = sb.E, D = E.DATA, week = ['2027-01-11', '2027-01-12', '2027-01-13', '2027-01-14', '2027-01-15'], rooms = new Set(), bad = [], n = {}, days = {};
+    [null, ...D.electives.map((e) => e.code)].forEach((el, k) => { E.ROSTER.forEach((s) => { s.hsElective = el; }); E.setOverlay([]);   // forgets the days worked out with the last one
+     E.ROSTER.forEach((s) => { const had = {}; week.forEach((iso, d) => { const l = E.studentDay(s, iso).items.filter((i) => i.sMin != null && i.subject).sort((a, b) => a.sMin - b.sMin);
+        l.forEach((i, j) => { if (i.venue) rooms.add(i.venue); if (j && l[j - 1].eMin > i.sMin) bad.push(s.entry + ' ' + iso + ' ' + l[j - 1].subject + '+' + i.subject); if (!k) { had[i.subject] = (had[i.subject] || 0) + 1; if (s.entry === '2026AIB1099') (days[d] = days[d] || []).push(i.subject + '@' + i.sMin); } else if (i.subject === el) n[el] = (n[el] || 0) + 1; }); }); if (k) return;
+      const one = /^D[12]$/.test(s.division) ? { CY101: 3, 'CY101-TUT': 1, 'CY101-LAB': 1, CS100: 3, 'CS100-TUT': 1, 'CS100-LAB': 1 } : { PH101: 3, 'PH101-TUT': 1, 'PH102-LAB': 1, AI101: 3, 'AI101-LAB': 1 }; Object.assign(one, { MA103: 3, 'MA103-TUT': 1 });
+      Object.keys(one).forEach((c) => { if (had[c] !== one[c]) bad.push(s.entry + ' has ' + (had[c] || 0) + ' ' + c); }); if (Object.keys(had).length !== Object.keys(one).length + (s.branch === 'ME' ? 1 : 2)) bad.push(s.entry + ' branch course: ' + Object.keys(had).join());
+     }); });
+    assert(!bad.length, bad.length + ' problems: ' + bad.slice(0, 6).join('; ')); D.electives.forEach((e) => assert(n[e.code] === 3 * E.ROSTER.length, e.code + ' ' + n[e.code]));
+    const canon = (r) => r.toUpperCase().replace(/[\s\-()]/g, ''), known = Object.values(JSON.parse(fs.readFileSync(path.join(BASE, 'venue_legend.json'), 'utf8'))).map((v) => canon(v.code)), odd = [...rooms].filter((r) => !known.includes(canon(r)) && !/^(CS Lab|CY Lab|Physics Lab|Auditorium|SRC-(00[1-6]|10[1-7])|HGK-[ABC]-\d{3})$/.test(r)); assert(!odd.length, 'rooms: ' + odd.join()); assert(days[0].includes('CY101-LAB@600'), 'AIDE 99 has no Chemistry lab'); D.checks.forEach((c) => assert(c.text && (c.day ? D.timetable[c.day] : [].concat(...Object.values(D.timetable))).concat(...D.electives.map((e) => e.sessions.filter((x) => x.day === c.day).map(() => ({ subject: e.code })))).some((x) => x.subject === c.subject), 'a guess about a class that is not there: ' + c.subject));
+    console.log('PASS', name); return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 900)); return false; }
+})();
+
+// The game: on foot from the Main Gate to every place on the campus, with the real walls, steps and trees in the way.
+allPass &= (function(){
+  const name = 'The game: every place can be walked to from the Main Gate';
+  try { const r = require('./test_walk.js')(); assert(r.places > 50 && !r.bad.length, r.bad.join('; ')); console.log('PASS', name); return true; } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 800)); return false; }
+})();
+
+// Greetings: hundreds, short, and only ever about what is true at that moment.
+allPass &= (function(){
+  const name = 'Greetings: many for every case, short enough for a phone, no repeats, and none that is untrue';
+  try {
+    const G = new Function(require('fs').readFileSync(require('path').join(__dirname, 'greet.js'), 'utf8') + ';return GREET')(), all = Object.values(G.L).flat(); assert(all.length > 700, 'only ' + all.length);
+    Object.keys(G.L).forEach((k) => assert(G.L[k].length >= 2 && G.L[k].every((g) => g && g.trim() === g && g.length <= 32), k + ' has a bad line'));
+    assert(!/ohayo|konnichi|ganba|ikuzo|yosh\b|faito|okaeri|-kun|-san\b/i.test(all.join()), 'a kaizen-style greeting');
+    const sky = (o) => Object.assign({ live: true, cloud: .1, rain: 0, storm: false, fog: 0, kmh: 5, temp: 24 }, o), has = (o, k) => G.cases(o).some((c) => c[0] === k), sun = { night: 0, up: true, moonAlt: -9, moonLit: .5 }, moon = { night: 1, up: false, moonAlt: 40, moonLit: .99 };
+    assert(has({ iso: '2027-01-13', min: 480, sky: sky({ temp: 6, fog: .8 }), light: sun }, 'fog') && has({ iso: '2027-01-13', min: 480, sky: sky({ temp: 6 }), light: sun }, 'cold') && has({ iso: '2027-01-13', min: 480, sky: null }, 'lohri'), 'winter morning');
+    assert(has({ iso: '2027-05-20', min: 840, sky: sky({ temp: 41 }), light: sun }, 'hot') && !has({ iso: '2027-05-20', min: 840, sky: sky({ temp: 41 }), light: sun }, 'winter') && has({ iso: '2027-03-22', min: 600, sky: null }, 'holi') && has({ iso: '2027-05-20', min: 1380, sky: sky({}), light: moon }, 'full'), 'summer, Holi or the full moon');
+    ['rain', 'storm', 'fog', 'clearday', 'cold', 'hot'].forEach((k) => assert(!has({ iso: '2027-02-10', min: 700, sky: { live: false, cloud: .18, rain: 0, fog: 0, temp: null } }, k), k + ' without live weather'));
+    const seen = []; for(let i = 0; i < 150; i++){ const o = { iso: '2026-12-28', min: 1200, sky: sky({ temp: 10, cloud: .5 }), light: { night: 1, up: false, moonAlt: -5, moonLit: .8 }, state: 'soon', hostel: 'beas' }, g = G.pick(o, seen, 28); assert(!seen.includes(g) || g === 'Hello' || i > 60, 'said twice: ' + g); assert(!/campus|mess|hostel/i.test(g) || G.L.soon.includes(g), 'not true at home: ' + g); assert(G.say(g, 'Yatharth', 'Beas').length < 46, 'too long'); seen.push(g); }
+    console.log('PASS', name + ' (' + all.length + ')'); return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 800)); return false; }
+})();
+
+// Nobody has to give a phone number. Apps up to 3.9 wait until the page sends one, so it always sends something once Google is connected; newer ones ask once.
+allPass &= (function(){
+  const name = 'Phone number: optional in every version of the app, asked once, and never again after Skip';
+  try {
+    const fs = require('fs'), path = require('path'), src = fs.readFileSync(path.join(__dirname, 'phone.js'), 'utf8'), nat = fs.readFileSync(path.join(__dirname, 'native.js'), 'utf8'), kept = {};
+    const part = src.match(/phone: (NATIVE\.phoneOut[^,]*), askTel: ([^,]*),/), ask = (N) => new Function('NATIVE', 'return [' + part[1] + ', ' + part[2] + ']')(N);
+    const same = (a, b, w) => assert(JSON.stringify(a) === JSON.stringify(b), w + ': ' + JSON.stringify(a)), no = new Function('localStorage', 'kept', nat.match(/var NOTEL[^\n]*\nfunction noPhone[^\n]*/)[0] + ' return noPhone;'), at = (e) => no({ getItem: (k) => k in kept ? kept[k] : null, setItem: (k, v) => { kept[k] = v; } }, () => e);
+    const N = (e, tel) => ({ account: () => e, phone: () => tel, phoneOut: (n) => n, noPhone: at(e) });
+    same(ask(N('', '')), ['', false], 'before Google'); same(ask(N('A', '')), ['Not added', true], 'signed in, no number'); same(ask(N('A', '+91')), ['+91', false], 'a number given');
+    at('A')(true); same(ask(N('A', '')), ['Not added', false], 'after Skip'); same(ask(N('B', '')), ['Not added', true], 'someone else on the same phone');
+    console.log('PASS', name); return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 800)); return false; }
+})();
+// One header for every panel. The strips in Squads once shared its style name, and squashed it to 14 px on every page.
+allPass &= (function(){
+  const name = 'Panel header: nothing but its own rules styles it';
+  try {
+    const css = require('fs').readFileSync(require('path').join(__dirname, 'home.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), rules = [];
+    css.replace(/([^{}]+)\{([^{}]*)\}/g, (m, sel, body) => { sel.split(',').forEach((x) => { if (/^(:root\S* )?\.bar( i| u)?(\.\w+)?$/.test(x.trim())) rules.push([x.trim(), body]); }); });
+    assert(rules.some((r) => r[0] === '.bar'), 'the header has a rule'); const wrong = rules.filter((r) => r[0] !== '.bar' && !/^:root/.test(r[0]) || /(^|[; ])(height|position|clip-path):/.test(r[1]));
+    assert(!wrong.length, JSON.stringify(wrong)); console.log('PASS', name); return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 800)); return false; }
+})();
+// Free rooms are grouped by building, so every room must land in one, and in the right one.
+allPass &= (function(){
+  const name = 'Free rooms: every room is on its own building\'s card';
+  try {
+    const src = require('fs').readFileSync(require('path').join(__dirname, 'spectate.js'), 'utf8'), f = new Function(src.match(/var BLOCK = [\s\S]*?\nfunction blockOf[^\n]*\n/)[0] + 'return function(n){ return BLOCK[blockOf({ name: n })][0]; };')();
+    const want = { 'SRC-001': 'LHC, ground floor', 'SRC-107': 'LHC, upstairs', M5: 'LHC, ground floor', 'LHC 5/6 & LHC circle': 'LHC, ground floor', 'S-001': 'SAB, ground floor', 'B004, Har Gobind Khorana Block (SAB), ground floor': 'SAB, ground floor', 'S-107': 'SAB, upstairs', 'S-202': 'SAB, upstairs', 'CS-1': 'Computer Science', 'CS-SH': 'Computer Science', 'EE-3': 'Electrical', 'ME-SH': 'Mechanical', 'CY-2': 'Chemistry', 'Senate Hall': 'Big halls', Auditorium: 'Big halls', G12: 'Elsewhere', LAB: 'Elsewhere' };
+    Object.keys(want).forEach((n) => assert(f(n) === want[n], n + ' is in ' + f(n))); console.log('PASS', name); return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 800)); return false; }
+})();
+// Buses: every time in the notice of 27 July 2026, as printed there.
+allPass &= (function(){
+  const name = 'Buses: the notice\'s trips, in order and in time, and the right sheet and next bus for a day';
+  try {
+    const src = require('fs').readFileSync(require('path').join(__dirname, 'buses.js'), 'utf8'), iso = (d) => new Date(d + 'T00:00:00'), add = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+    const B = new Function('E', 'D', 'T', src + ';return { BUS: BUS, day: busDay, next: nextBus, to: busTo };')({ isoToDate: iso, addDaysISO: add }, { calendar: { holidays: { '2026-10-02': 'Mahatma Gandhi\'s Birthday', '2026-10-30': 'Student Activity Day', '2026-11-08': 'Diwali' } } }, String);
+    const same = (a, b, w) => assert(JSON.stringify(a) === JSON.stringify(b), w + ': ' + JSON.stringify(a)), n = (d) => B.day(d).trips.length;
+    same(Object.keys(B.BUS.days).map((k) => B.BUS.days[k].length), [7, 6, 9, 7, 6], 'trips a day');
+    Object.keys(B.BUS.days).forEach((k) => B.BUS.days[k].forEach((r) => { const all = [r.s].concat(r.stops.map((x) => x.t), r.e); assert(all.every((t, i) => Number.isInteger(t) && (!i || t > all[i - 1])), k + ' goes back in time: ' + all); assert(r.stops.every((x) => B.BUS.stops[x.id] && /^[dpb]$/.test(x.how)), k + ' has an unknown stop'); assert(B.to(r), 'goes nowhere'); }));
+    same([n('2026-10-05'), n('2026-10-06'), n('2026-10-09'), n('2026-10-10'), n('2026-10-11')], [7, 6, 9, 7, 6], 'Monday, Tuesday, Friday, Saturday, Sunday');
+    same([B.day('2026-10-02').say, B.day('2026-10-30').say, B.day('2026-11-08').say], ['Holiday timings', 'Friday timings', 'Sunday timings'], 'days off');
+    const at = (d, t, to, back) => { const x = B.next(d, t, to, back); return x && [x.iso, x.r.s, x.x.t]; };
+    same(at('2026-10-06', 900, '', false), ['2026-10-06', 910, 920], 'the next one out'); same(at('2026-10-06', 950, 'bela', true), ['2026-10-06', 910, 990], 'the one waiting at Bela Chowk'); same(at('2026-10-06', 1200, 'nbs', false), ['2026-10-07', 495, 507], 'tomorrow morning'); same(at('2026-10-06', 600, 'pol', false), ['2026-10-06', 1070, 1092], 'to Police Lines');
+    console.log('PASS', name); return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 800)); return false; }
+})();
+// /team: every open feature can be tapped, and leads to a message ready for the group.
+allPass &= (function(){
+  const name = 'Team page: every tile opens, says what is enough, and writes the message for the group';
+  try {
+    const fs = require('fs'), path = require('path'), page = fs.readFileSync(path.join(__dirname, '../public/team.html'), 'utf8'), todo = JSON.parse(fs.readFileSync(path.join(__dirname, 'todo.json'), 'utf8')), el = {}, on = {}; let tiles = [];
+    const mk = (id) => el[id] = el[id] || { id, style: { setProperty() {} }, set innerHTML(v) { this.h = v; if (id === 'build' || id === 'help') tiles.push(...[...v.matchAll(/data-id="([\w-]+)"/g)].map((m) => ({ dataset: { id: m[1] }, a: {}, setAttribute(k, w) { this.a[k] = w; } }))); }, get innerHTML() { return this.h; }, getBoundingClientRect: () => ({ top: 0 }) };
+    mk('one').firstElementChild = mk('card'); const doc = { getElementById: mk, querySelectorAll: () => tiles, querySelector: () => ({}), documentElement: {}, addEventListener: (k, f) => { on[k] = f; } }, box = { document: doc, location: { hash: '#marks' }, history: { replaceState() {} }, innerHeight: 800, addEventListener() {}, getComputedStyle: () => ({ getPropertyValue: () => '#fff' }) };
+    vm.createContext(box); [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].slice(1).forEach((m) => vm.runInContext(m[1], box));
+    assert(/<h2>Marks<\/h2>/.test(el.card.h), 'a link to one opens it'); assert(tiles.length === todo.items.length && tiles.length === 12, 'tiles: ' + tiles.length);
+    tiles.forEach((t) => { on.click({ target: { closest: () => t } }); const x = todo.items.find((i) => i.id === t.dataset.id); assert(el.card.h.includes('<h2>' + x.name + '</h2>') && el.card.h.includes('<svg') && el.card.h.includes(encodeURIComponent(x.name)) && tiles.filter((q) => q.a['aria-pressed'] === true).length === 1, x.id); });
+    assert(!/undefined|NaN/.test(el.card.h + el.build.h + el.help.h + el.ours.h), 'something is missing'); assert(!/[6-9]\d{9}|@iitrpr|2026[A-Z]{3}\d{4}/.test(JSON.stringify(todo)), 'something private'); assert(/content="noindex"/.test(page), 'found by search engines');
+    console.log('PASS', name); return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 800)); return false; }
+})();
+// Attendance: what was marked last on any device wins, by hand before by phone, and one taken off stays off.
+allPass &= (function(){
+  const name = 'Attendance marks: two devices agree, a mark by hand beats the phone\'s, and nothing taken off comes back';
+  try {
+    const src = require('fs').readFileSync(require('path').join(__dirname, 'home.js'), 'utf8'), from = src.indexOf('var MARKS_AT'), part = src.slice(from, src.indexOf('// now: Attendance is open', from)), mem = {}; let at = 1e12;
+    const f = new Function('load', 'store', 'me', 'ATT_KEY', 'AUTO_KEY', 'setTimeout', 'clearTimeout', 'Date', part + 'function syncMarks(){} return { save: saveMarks, here: marksHere, join: joinMarks, read: readMarks, write: writeMarks, at: MARKS_AT };')((k, d) => k in mem ? JSON.parse(mem[k]) : d, (k, v) => { mem[k] = JSON.stringify(v); }, { entry: 'A' }, 'att', 'auto', () => 0, () => 0, { now: () => at });
+    const say = (o) => Object.keys(o).sort().map((k) => k + (o[k][0] || '-')).join(), eq = (a, b, m) => assert(a === b, m + ': ' + a), all = (o) => Object.keys(o).sort().map((k) => k + (o[k][0] || '-') + o[k][1]).join();
+    mem.att = JSON.stringify({ A: { p: 'a', q: 'm' }, B: { z: 'a' } }); mem.auto = JSON.stringify({ A: { p: { v: 'a' } } }); eq(JSON.stringify(f.here('A')), '{"p":["a",0],"q":["m",1]}', 'marks from before');
+    eq(say(f.join({ p: ['m', 1] }, f.here('A'))), 'pm,qm', 'a mark by hand beats the phone\'s'); eq(say(f.join({ q: ['a', 1] }, f.here('A'))), 'pa,qa', 'a tie goes to what is online');
+    f.save({ q: 'm', r: 'a' }, { r: 1 }); eq(all(f.here('A')), 'p-1000000000,qm1,ra0', 'taken off, and marked by the phone'); eq(say(f.join({ p: ['a', 0] }, f.here('A'))), 'p-,qm,ra', 'taken off stays off');
+    f.save({ q: 'm', r: 'a', p: 'x' }); eq(JSON.stringify(f.here('A').p), '["x",1000000001]', 'twice in a second'); const w = f.write(f.here('A')); eq(all(f.read(w)), all(f.here('A')), 'written and read'); eq(f.write(f.join(f.read(w), f.here('A'))), w, 'again changes nothing');
+    eq(JSON.stringify(f.read('nonsense') ) + JSON.stringify(f.read('{"a":"z9","b":5}')), '{}{}', 'nonsense'); eq(JSON.stringify(JSON.parse(mem.att).B), '{"z":"a"}', 'somebody else on this device'); console.log('PASS', name); return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 800)); return false; }
+})();
+// Squads: what changed last on any device wins, and a deleted one stays deleted.
+allPass &= (function(){
+  const name = 'Squads: two devices agree, whichever changed what, and nothing deleted comes back';
+  try {
+    const src = require('fs').readFileSync(require('path').join(__dirname, 'home.js'), 'utf8'), join = new Function(src.match(/function joinSquads[\s\S]*?\n}\n/)[0] + 'return joinSquads;')(), g = (id, at, m) => ({ id, name: id, members: m || ['A'], at }), now = Date.now(), ids = (x) => x[0].map((q) => q.id + ':' + q.members.length).join();
+    const one = [[g('a', 5), g('b', 5)], {}], two = [[g('a', 9, ['A', 'B']), g('c', 1)], { b: now }];
+    assert(ids(join(one, two)) === 'a:2,c:1' && ids(join(two, one)) === 'a:2,c:1', 'joined: ' + ids(join(one, two))); assert(JSON.stringify(join(one, two)) === JSON.stringify(join(two, one)), 'both ways the same'); const j = join(one, two); assert(JSON.stringify(join(j, two)) === JSON.stringify(j), 'and again changes nothing');
+    assert(ids(join([[g('b', now + 5)], {}], two)) === 'a:2,b:1,c:1', 'changed after it was deleted'); assert(ids(join([[g('x', undefined)], undefined], [[], {}])) === 'x:1', 'squads from before'); console.log('PASS', name); return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 800)); return false; }
+})();
+// The home page fetches only what changed: a small page, and big parts a phone keeps until their fingerprint changes.
+allPass &= (function(){
+  const name = 'Home page: small on every opening, with parts a phone keeps until they change';
+  try {
+    const fs = require('fs'), path = require('path'), pub = path.join(__dirname, '../public/'), p = fs.readFileSync(pub + 'home-draft-1.html', 'utf8'), fb = JSON.parse(fs.readFileSync(path.join(__dirname, '../firebase.json'), 'utf8')).hosting.headers;
+    assert(require('zlib').gzipSync(p).length < 15000, 'the page is big again: ' + p.length); const l = [...p.matchAll(/(?:src|href)="\/home\/([\w.]+)\?v=(\w+)"/g)].filter((m) => !/json/.test(m[1])); assert(l.length === 7, 'parts: ' + l.length);
+    const keep = new RegExp(fb.find((h) => /look\.css/.test(h.source)).source.replace('/home/@', '^').replace(/\./g, '\\.') + '$');
+    l.forEach((m) => { assert(require('crypto').createHash('sha1').update(fs.readFileSync(pub + 'home/' + m[1])).digest('hex').slice(0, 10) === m[2], m[1] + ' does not match its address'); assert(keep.test(m[1]), m[1] + ' is not kept'); });
+    [...homePage().matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((m) => new vm.Script(m[1])); assert(!keep.test('sem1.js'), 'sem1.js has no fingerprint, so it must not be kept for good');
+const sw = fs.readFileSync(pub + 'sw.js', 'utf8'); new vm.Script(sw); assert(/if\(stays && !response\.ok\) return response;/.test(sw), 'an error would be kept in a file\'s place');
+    console.log('PASS', name); return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 800)); return false; }
+})();
+
+// Opening the page: one read of the shared document, however many changes there are. (Its saving side: build/test_rules.js.)
+const liveRead = (async function(){
+  const name = 'Live changes: an opening asks for one document, and understands it, an empty one and a refusal';
+  try {
+    const p = homePage(), a = p.indexOf('window.__overlayFast = (function(){'), code = p.slice(a, p.indexOf('\n})();', a) + 6);
+    const run = async (status, body, search) => { const asked = [], win = { Promise, fetch: (u) => { asked.push(u); return Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) }); } }; vm.runInNewContext(code, { window: win, fetch: win.fetch, Promise, atob, location: { search: search || '' }, encodeURIComponent }); return { docs: JSON.parse(JSON.stringify(await win.__overlayFast)), asked }; };
+    const s = (x) => ({ stringValue: x }), one = { mapValue: { fields: { hide: { nullValue: null }, show: { mapValue: { fields: { subject: s('MA102'), startMin: { integerValue: '540' }, scope: { mapValue: { fields: { type: s('entries'), entries: { arrayValue: { values: [s('E1'), s('E2')] } } } } } } } }, updatedAt: { timestampValue: '2027-01-05T00:00:00Z' } } } };
+    let r = await run(200, { name: 'x/scheduleNow/now', fields: { last: s('9ab'), docs: { mapValue: { fields: { '9ab': one, b: one } } } } });
+    assert(r.asked.length === 1 && /\/scheduleNow\/now\?key=\w/.test(r.asked[0]), 'asked for ' + r.asked); assert(r.docs.length === 2 && r.docs[0].id === '9ab' && r.docs[0].show.startMin === 540 && r.docs[0].show.scope.entries[1] === 'E2' && r.docs[0].hide === null, JSON.stringify(r.docs));
+    assert((await run(200, { fields: { last: s('a'), docs: { mapValue: {} } } })).docs.length === 0, 'all removed'); assert((await run(404, {})).docs.length === 0, 'no change yet'); assert((await run(429, {})).docs === null, 'a refusal must not look like "no changes"');
+const old = {}; vm.runInNewContext(require('fs').readFileSync(require('path').join(__dirname, '../public/home/sem1.js'), 'utf8'), old); assert(old.THIRTY_DATA.changes.length === 74 && old.THIRTY_DATA.changes.every((c) => c.id && (c.show || c.hide)), 'semester 1 has lost its changes');
+    const live = p.slice(a), wo = p.match(/function withOld\(docs\)\{.*\}/)[0], mix = vm.runInNewContext(wo + ';withOld', { D: { changes: [{ id: 'a' }, { id: 'b', v: 1 }] } }), none = vm.runInNewContext(wo + ';withOld', { D: {} }); assert(mix([{ id: 'b', v: 2 }]).map((c) => c.id + (c.v || '')).join() === 'a,b2' && none([]).length === 0, 'old and new changes together');
+    assert(!/onSnapshot\([^;]{0,80}collection\(db, 'scheduleOverlay'\)/.test(live), 'the page still reads the whole collection'); assert(!old.THIRTY_DATA.term && !p.includes('"changes":['), 'semester 1 changes on the real page');
+    console.log('PASS', name); return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 800)); return false; }
+})();
+
+// Without a connection: the kept changes with the time they are from, never "no changes", and the newest ones by itself once it is back.
+const offline = (async function(){
+  const name = 'Lost connection: the kept changes stay and say so, and a new edit arrives by itself when it is back';
+  try {
+    const p = homePage(), a = p.indexOf('function noLive(ev){'), b = p.indexOf("window.addEventListener('online', askAgain)", a), code = p.slice(a, b); assert(a > 0 && b > a, 'the code moved: update this test');
+    const make = (o) => { const x = Object.assign({ live: 'ok', savedAt: 0, stale: false, started: true, drawn: 0, kept: null, sent: 0, now: 1e7, D: {}, S: { OVERLAY_CACHE_KEY: 'k' }, reply: null }, o); x.window = { __liveOverlay: x.has || [], __liveOverlaySdk: x.sdk, __overlayAsk: () => { x.asked = (x.asked || 0) + 1; return Promise.resolve(x.reply); } };
+      x.document = { hidden: false, addEventListener: () => {}, dispatchEvent: () => { x.sent++; } }; x.CustomEvent = function(){}; x.Date = { now: () => x.now }; x.store = (k, v) => { x.kept = v; }; x.load = () => x.kept; x.renderAll = () => { x.drawn++; }; x.useOverlay = (d, how) => { x.live = how; }; x.Promise = Promise; vm.createContext(x); vm.runInContext(code, x); return x; };
+    let x = make({ has: [{ id: 'a' }] }); x.noLive({ detail: 'offline' }); assert(x.live === 'saved' && x.savedAt === 1e7 && x.kept.docs.length === 1 && x.drawn === 1, 'losing the connection: ' + x.live);
+    x.reply = [{ id: 'a' }, { id: 'b' }]; x.askAgain(); await 0; await 0; await 0; assert(x.sent === 1 && x.window.__liveOverlay.length === 2, 'the edit made meanwhile did not arrive');
+    x = make({ live: 'saved', has: [{ id: 'a' }], reply: null }); x.askAgain(); await 0; await 0; await 0; assert(x.sent === 0 && x.window.__liveOverlay.length === 1, 'a failed ask must not empty the changes'); x.askAgain(); assert(x.asked === 1, 'asks too often');
+    x = make({ sdk: true }); x.askAgain(); assert(!x.asked, 'it spends reads while the connection is fine'); x = make({ D: { changes: [] } }); x.noLive({ detail: 'offline' }); assert(x.live === 'ok', 'semester 1');
+    assert(/if\(snap\.metadata\.fromCache\) return void document\.dispatchEvent/.test(p), 'an empty memory would count as "no changes"'); assert(/snap\.metadata\.fromCache && !overlay\.length\) return/.test(fs.readFileSync(path.join(__dirname, '../public/home/embed.js'), 'utf8')), 'the same in BR Tools');
+    console.log('PASS', name); return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 800)); return false; }
+})();
+
+// The download page: what an Android phone gets at launch. Nobody else is sent there, and the waiting page doesn't give it away.
+allPass &= (function(){
+  const name = 'Download page: Android phones get it at launch, everyone else the web version; the file itself only after signing in';
+  try {
+    const fs = require('fs'), path = require('path'), pub = path.join(__dirname, '../public/'), p = fs.readFileSync(pub + 'download-draft-1.html', 'utf8'), src = fs.readFileSync(path.join(__dirname, 'splice.py'), 'utf8');
+    assert(!/__[A-Z]+__/.test(p) && p.includes('noindex') && !p.includes('location.replace'), 'the draft has a leftover or sends people away'); assert(!/20\d\d[A-Z]{3}\d{4}/.test(p), 'student data');
+    [...p.matchAll(/src="(\/[^"]+)"/g)].forEach((m) => assert(fs.existsSync(pub + m[1]), m[1] + ' is missing')); [...p.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((m) => new vm.Script(m[1]));
+    // the file is only for people who signed in: no link to it anywhere public, and the site only names the version
+    assert(!/href="[^"]*\.apk/i.test(p) && !/github\.com/i.test(p) && /data-do="wait" disabled/.test(p), 'the page links to the file'); const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((f) => { if(/^[ch]_/.test(f.name)) return; if(f.isDirectory()) walk(d + f.name + '/'); else assert(!/\.apk$/i.test(f.name), 'an app file is on the public site: ' + f.name); }); walk(pub);
+    const team_ = [...fs.readFileSync(path.join(__dirname, '../firestore.rules'), 'utf8').match(/function appTeam\(\) \{([\s\S]*?)\}/)[1].matchAll(/2026[A-Z]{3}\d{4}/g)].map((x) => x[0].toLowerCase()).join('|'); assert(fs.readFileSync(path.join(__dirname, '../database.rules.json'), 'utf8').includes('(' + team_ + ')'), 'the team in database.rules.json, which opens /analytics, is not the one in firestore.rules');
+    { const ph = fs.readFileSync(path.join(__dirname, 'phone.js'), 'utf8'), hm = fs.readFileSync(path.join(__dirname, 'home.js'), 'utf8'); for(const m of ph.matchAll(/[^\w.]change\('(\w+)'/g)) assert(hm.includes(`el.id === '${m[1]}'`), 'the app changes a setting the page no longer handles: ' + m[1]); assert(/k === 'elective'\) tap\(\{ elective: v \}\)/.test(ph) && hm.includes("has('elective')"), 'the app can\'t pick an elective'); }
+    const cap = p.match(/LIMIT = (\d+), DAY = 864e5, FROM = 288e5/), dbr = fs.readFileSync(path.join(__dirname, '../database.rules.json'), 'utf8'); assert(cap && dbr.includes('newData.val() <= ' + cap[1] + ' ') && dbr.includes('now - 28800000'), 'the page and the database disagree on the daily download limit');
+    if(fs.existsSync(pub + 'app/latest.json')){ const a = JSON.parse(fs.readFileSync(pub + 'app/latest.json', 'utf8')); assert(a.url === 'https://thirtyatrpr.web.app/download-draft-1' && /^[0-9a-f]{64}$/.test(a.sha) && a.code > 0 && a.size > 0, 'latest.json'); }
+    assert(!/gh release|github\.com/.test(fs.readFileSync(path.join(__dirname, '../android/release.sh'), 'utf8')), 'the release script publishes the file');
+    const rules = fs.readFileSync(path.join(__dirname, '../firestore.rules'), 'utf8'), team = rules.match(/function appTeam\(\) \{([\s\S]*?)\}/)[1].match(/2026[A-Z]{3}\d{4}/g), acc = fs.readFileSync(pub + 'app-access.html', 'utf8'); assert(!/\/\*__/.test(acc) && acc.includes('noindex') && acc.includes('const TEAM = ' + JSON.stringify(team).replace(/,/g, ', ') + ',') && team.includes('2026AIB1099'), 'the approvals page and the rules disagree about the team');
+    const test = src.match(/^ANDROID = "(.*)"$/m)[1], go = (ua, app, search, web) => { let to = ''; vm.runInNewContext(web ? 'if(' + test + " && !window.ThirtyApp && !/[?&]data=/.test(location.search)) location.replace('/download')" : 'if(!' + test + ") location.replace('/')", { navigator: { userAgent: ua }, window: app ? { ThirtyApp: {} } : {}, location: { search: search, replace: (u) => { to = u; } } }); return to; };
+    assert(src.includes('" && !window.ThirtyApp && !/[?&]data=/.test(location.search)) location.replace(\'/download\');'), 'the switch on / changed: update this test');
+    const A = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36', I = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605 Safari/604', M = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/140';
+    assert(go(A, 0, '', 1) === '/download' && go(A, 0, '', 0) === '' && go(A, 1, '', 1) === '' && go(A, 0, '?data=sem1', 1) === '', 'Android'); [I, M].forEach((u) => assert(go(u, 0, '', 1) === '' && go(u, 0, '', 0) === '/', 'others: ' + u));
+    if(/^TEASER = True/m.test(src)) assert(!/download/i.test(fs.readFileSync(pub + 'index.html', 'utf8')) && !fs.existsSync(pub + 'download.html'), 'it is out before launch');
+    console.log('PASS', name); return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 800)); return false; }
+})();
+
+// Attendance by itself: the outlines the app measures against. A building's own middle is in it, and nowhere people live or eat is close to one.
+allPass &= (function(){
+  const name = 'Automatic attendance: every class building is where the campus has it, and far from every hostel';
+  try {
+    const fs = require('fs'), path = require('path'), W = require('./where.json'), D = JSON.parse(fs.readFileSync(path.join(__dirname, '../public/home/campus.json'), 'utf8')), N = 256 * Math.pow(2, 18), xy = (a, o) => [(o + 180) / 360 * N, (1 - Math.asinh(Math.tan(a * Math.PI / 180)) / Math.PI) / 2 * N], o = xy(30.9735, 76.4590).map(Math.floor);
+    const far = (at, x, y) => { const n = at.length / 2, p = []; for(let i = 0; i < n; i++){ const q = xy(at[2 * i], at[2 * i + 1]); p.push([((q[0] - o[0]) / 6 - x) * 3.07, ((q[1] - o[1] - 140) / 6 - y) * 3.07]); }
+      let inside = false, best = 1e9; p.forEach((b, i) => { const a = p[(i + n - 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, -(a[0] * dx + a[1] * dy) / (dx * dx + dy * dy || 1))); if((a[1] > 0) !== (b[1] > 0) && 0 < dx * -a[1] / dy + a[0]) inside = !inside; best = Math.min(best, Math.hypot(a[0] + t * dx, a[1] + t * dy)); }); return inside ? 0 : best; };
+    ['lhc', 'aud', 'cse', 'ee', 'me', 'chem', 'sab', 'senate', 'tink'].forEach((k) => { const p = D.places[k]; assert(far(W[k].at, p[1], p[2]) === 0, k + ' is not inside its own outline');
+      ['satluj', 'beas', 'chenab', 'brahma', 'raavi', 'chint', 'mess1', 'mess2'].forEach((h) => assert(far(W[k].at, D.places[h][1], D.places[h][2]) > 150, h + ' is too near ' + k)); });
+    const page = homePage(); assert(!page.includes('/*__WHERE__*/') && page.includes(JSON.stringify(W.lhc.at)), 'the page has no outlines');
+    console.log('PASS', name); return true;
+  } catch (e) { console.log('FAIL', name, '-', e.message.slice(0, 800)); return false; }
+})();
+
+// BR Tools and Spectate inside the home page: every script the page loads must at least be readable, a rep reaches BR Tools in one tap, and nobody else sees it.
+(function(){ const name = 'home page scripts parse and reps get a BR Tools button';
+  try {
+    const fs = require('fs'), path = require('path'), vm = require('vm'), dir = path.join(__dirname, '..', 'public'), html = fs.readFileSync(path.join(dir, 'home-draft-1.html'), 'utf8');
+    const files = [...html.matchAll(/src="\/home\/([\w.]+\.js)/g)].map(m => m[1]); assert(files.includes('embed.js') && files.includes('app.js'), 'the page loads other files now: ' + files);
+    files.forEach(f => { try { new vm.Script(fs.readFileSync(path.join(dir, 'home', f), 'utf8')); } catch (e) { throw new Error(f + ' does not parse: ' + e.message); } });
+    assert(/id="brBtn" href="#br" hidden/.test(html), 'the BR Tools button has to start hidden');
+    const app = fs.readFileSync(path.join(dir, 'home', 'app.js'), 'utf8'); assert(/\$\('brBtn'\)\.hidden = !TT \|\| !isRep\(\)/.test(app), 'only reps may see it');
+    const embed = fs.readFileSync(path.join(dir, 'home', 'embed.js'), 'utf8'); ['screen-tt', 'weekStrip', 'studentView', 'changes', 'historyBtns', 'announceBtn', 'dayView', 'contacts'].forEach(id => assert(embed.includes('id=\\"' + id + '\\"'), 'no #' + id)); assert(!embed.includes('__DAY_CSS__') && !embed.includes('__DAYBLOCKS_JS__'), 'a mark was left in');
+    console.log('PASS', name);
+  } catch (e) { allPass = false; console.log('FAIL', name, '-', e.message.slice(0, 400)); }
+})();
+
+// Every name board on the campus shares one picture. Taller than a phone's graphics limit, it is refused and all of them turn black (30 Dec 2026).
+(function(){ const name = 'the boards\' shared picture fits the smallest graphics limit';
+  try {
+    const fs = require('fs'), path = require('path'), at = f => path.join(__dirname, '..', f), S = JSON.parse(fs.readFileSync(at('public/home/campus.json'), 'utf8')).signs, tall = [0, 0, 0, 0, 0], seen = new Set();   // five columns, 2576 wide
+    S.forEach(s => { const id = JSON.stringify(s.slice(4)); if (seen.has(id)) return; seen.add(id); const q = tall.indexOf(Math.min(...tall)); tall[q] += Math.round(512 * s[5] / s[4]) + 4; });
+    assert(S.length > 20 && Math.max(...tall) <= 4096, 'the picture is ' + Math.max(...tall) + ' tall; add a column in signs()');
+    assert(/var tall = \[0, 0, 0, 0, 0\]/.test(fs.readFileSync(at('public/home/world.js'), 'utf8')), 'signs() packs the boards some other way now');
+    console.log('PASS', name);
+  } catch (e) { allPass = false; console.log('FAIL', name, '-', e.message.slice(0, 400)); }
+})();
+
+// The timetable sheet check has its own tests (build/test_sheet.js).
+const sheet = new Promise((done) => require('child_process').execFile(process.execPath, [require('path').join(__dirname, 'test_sheet.js')], (e, out) => { console.log(String(out).trim()); done(!e); }));
+Promise.all([liveRead, offline, sheet]).then(function(all){ const ok = all.every(Boolean);
+  allPass &= ok;
+  console.log(allPass ? '\nALL SCENARIOS PASSED' : '\nSOME SCENARIOS FAILED');
+  process.exit(allPass ? 0 : 1);
+});

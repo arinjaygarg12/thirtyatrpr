@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en" data-look="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="dark"><meta name="darkreader-lock"><meta name="robots" content="noindex">
+<title>Analytics</title>
+<script>(function(){ var w = 'sun', h = new Date().getHours(); try { w = JSON.parse(localStorage.getItem('thirtyatrpr_look')) || w; } catch(e){} document.documentElement.setAttribute('data-look', w === 'dark' || (w === 'sun' && (h < 6 || h > 17)) ? 'dark' : 'light'); })();</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&family=Jersey+15&display=swap">
+<link rel="icon" type="image/png" sizes="64x64" href="/icons/v5/tab-64.png">
+<meta name="theme-color" content="#33a0ff">
+<style>
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; } [hidden]{ display:none !important; }
+:root{ --ink:#1c1b3a; --soft:#4b4a6e; --card:#fff8e8; --well:#f3e4c3; --frame:#d9b877; --head:#ffd21f; --head-ink:#1c1b3a; --sky1:#33a0ff; --sky2:#b8edff; --quiet:#d9b877; --quiet-ink:#1c1b3a; --n:5px; --pix:'Jersey 15', system-ui, sans-serif; color-scheme:dark;
+  --notch:polygon(0 var(--n), var(--n) var(--n), var(--n) 0, calc(100% - var(--n)) 0, calc(100% - var(--n)) var(--n), 100% var(--n), 100% calc(100% - var(--n)), calc(100% - var(--n)) calc(100% - var(--n)), calc(100% - var(--n)) 100%, var(--n) 100%, var(--n) calc(100% - var(--n)), 0 calc(100% - var(--n))); }
+:root[data-look="dark"]{ --ink:#f3f0ff; --soft:#bdb8e4; --card:#1f1d47; --well:#322f69; --frame:#7a5cf0; --head:#2f2a72; --head-ink:#ffd21f; --sky1:#0b0d2c; --sky2:#3a2f78; --quiet:#4a4596; --quiet-ink:#fff; }
+html{ background:var(--sky2); } body{ margin:0; min-height:100vh; min-height:100dvh; background:linear-gradient(var(--sky1), var(--sky2)); font:500 16px/1.4 Figtree, system-ui, sans-serif; color:var(--ink); padding:max(22px, env(safe-area-inset-top)) 16px calc(30px + env(safe-area-inset-bottom)); }
+:focus{ outline:none; } :focus-visible{ outline:3px solid #1f62b8; outline-offset:-5px; }
+h1, h2{ font-family:var(--pix); font-weight:400; margin:0; line-height:1; } h1{ text-align:center; font-size:44px; color:#fff; text-shadow:0 3px 0 #1c1b3a, 3px 0 0 #1c1b3a, -2px 0 0 #1c1b3a, 0 -2px 0 #1c1b3a, 3px 3px 0 #1c1b3a; margin-bottom:20px; }
+.box{ max-width:640px; margin:0 auto 20px; background:var(--frame); clip-path:var(--notch); padding-bottom:7px; } .box > div{ background:var(--card); clip-path:var(--notch); padding-bottom:14px; } .box h2{ background:var(--head); color:var(--head-ink); font-size:28px; padding:12px 18px 15px; display:flex; justify-content:space-between; gap:12px; }
+.box p{ margin:0; padding:14px 18px 0; color:var(--soft); } .row{ display:flex; align-items:center; gap:10px; padding:12px 18px 0; } .who{ flex:1; min-width:0; } .who b{ display:block; font-weight:700; text-transform:capitalize; overflow-wrap:anywhere; } .who span{ display:block; font-size:14px; color:var(--soft); overflow-wrap:anywhere; }
+button, .pick{ flex:none; border:0; cursor:pointer; font:400 22px/1 var(--pix); padding:9px 14px 13px; clip-path:var(--notch); --n:4px; color:#1c1b3a; background:#ffd21f; box-shadow:inset 0 -4px #0003; } button:hover, .pick:hover{ filter:brightness(1.07); } button:active{ transform:translateY(2px); } button:disabled{ opacity:.55; cursor:default; } button.q{ color:var(--quiet-ink); background:var(--quiet); } button.no{ color:#fff; background:#c02414; } button.no:focus-visible{ outline-color:#fff; }
+
+.tools{ max-width:640px; margin:0 auto 20px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap; } .tools button[aria-pressed="true"]{ background:#ffd21f; color:#1c1b3a; }
+.big{ display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; padding:14px 18px 0; } .big b{ font:400 64px/.9 var(--pix); color:var(--ink); } .big span{ color:var(--soft); font-weight:600; }
+.box p.up{ color:var(--ink); font-weight:600; padding-top:8px; }
+.plot{ position:relative; margin:18px 18px 4px; padding-top:24px; } .plot svg{ display:block; width:100%; height:170px; overflow:visible; } .plot line{ stroke:var(--grid); stroke-width:1; } .plot text{ font:600 12px Figtree, system-ui, sans-serif; fill:var(--soft); } .plot rect.bar{ fill:var(--c); } .plot g:hover .bar, .plot g.on .bar{ filter:brightness(1.18); } .plot .hit{ fill:transparent; cursor:pointer; } .plot svg:focus-visible{ outline:3px solid var(--c); outline-offset:6px; }
+.tip{ position:absolute; top:-4px; transform:translateX(-50%); background:#1c1b3a; color:#fff; font-weight:600; font-size:14px; padding:4px 10px; white-space:nowrap; pointer-events:none; --n:3px; clip-path:var(--notch); }
+table{ width:calc(100% - 36px); margin:14px 18px 0; border-collapse:collapse; } th, td{ text-align:right; padding:8px 0; font-variant-numeric:tabular-nums; } th:first-child{ text-align:left; } thead th{ color:var(--soft); font-size:14px; } tbody th{ font-weight:600; } tbody tr{ border-top:2px solid var(--grid); }
+:root{ --grid:#e3d2a8; --all:#2a78d6; --app:#1f9a4c; --get:#d9650b; } :root[data-look="dark"]{ --grid:#3a3673; }
+  #in{ background-color:#25234d; color:#fff; } #in::before{ content:""; display:inline-block; width:22px; height:22px; margin:-4px 11px -4px 0; vertical-align:middle; position:relative; top:-2px; background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Cpath fill=%22%23EA4335%22 d=%22M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z%22/%3E%3Cpath fill=%22%234285F4%22 d=%22M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z%22/%3E%3Cpath fill=%22%23FBBC05%22 d=%22M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z%22/%3E%3Cpath fill=%22%2334A853%22 d=%22M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z%22/%3E%3C/svg%3E") center/contain no-repeat; }
+</style>
+</head>
+<body>
+<h1>Analytics</h1>
+<main>
+<section class="box" id="gate"><div><h2>Sign in</h2><p id="gateSay">For the team. Use your IIT Ropar Google account.</p><div class="row"><button type="button" id="in" disabled>Sign in with Google</button></div></div></section>
+<div id="inside" hidden>
+<div class="tools"><button type="button" class="q" data-days="14" aria-pressed="true">2 weeks</button><button type="button" class="q" data-days="60" aria-pressed="false">2 months</button><button type="button" class="q" id="asTable" aria-pressed="false">As a table</button></div>
+<div id="charts"></div>
+</div>
+</main>
+<script type="module">
+// How many people use THIRTY@RPR, for the team. Each account counts once a day; database.rules.json gives these totals to the team only, and the marks behind them to nobody.
+const V = 'https://www.gstatic.com/firebasejs/12.19.0/firebase-', $ = (id) => document.getElementById(id), DAY = 864e5, IST = 198e5;
+const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('emu');   // on this computer only: a pretend database, for testing
+const [P, A] = await Promise.all([import(V + 'app.js'), import(V + 'auth.js')]).catch((e) => { $('gateSay').textContent = 'Couldn\'t load sign-in. Check your connection, then reload.'; throw e; });
+const app = P.initializeApp({ projectId: local ? 'demo-thirty' : 'thirtyatrpr', appId: '1:179913818545:web:5b9ac08846032badbafd90', apiKey: atob('QUl6YVN5QWhCVHNmdVV6X0htc1FJMGl5blVQRVhhbGdTbEJ0c1p3'), authDomain: 'thirtyatrpr.firebaseapp.com', messagingSenderId: '179913818545' });
+const auth = A.getAuth(app); if (local) A.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+const KINDS = [['all', 'People who opened it', 'On the website or the app, signed in'], ['app', 'On the Android app', 'Part of the people above'], ['get', 'App downloads', 'People who downloaded it from the download page']];
+let data = null, days = 14, table = false, at = 0;
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const today = () => Math.floor((Date.now() + IST) / DAY), name = (d, o) => new Date(d * DAY).toLocaleDateString('en-GB', { timeZone: 'UTC', ...o }), short = (d) => name(d, { day: 'numeric', month: 'short' }), num = (n) => n.toLocaleString('en-IN');
+$('in').disabled = false;
+$('in').onclick = () => { const p = new A.GoogleAuthProvider(); p.setCustomParameters({ hd: 'iitrpr.ac.in', prompt: 'select_account' });
+  (local ? A.signInWithCredential(auth, A.GoogleAuthProvider.credential(JSON.stringify({ sub: local, email: local.toLowerCase() + '@iitrpr.ac.in', email_verified: true }))) : A.signInWithPopup(auth, p)).catch((e) => { if (!/popup-closed|cancelled/.test(e.code)) $('gateSay').textContent = 'Sign-in didn\'t work. Try again in Chrome or Safari.'; }); };
+const gate = (say) => { $('gate').hidden = false; $('inside').hidden = true; $('gateSay').textContent = say; };
+async function read() {
+  const u = auth.currentUser; if (!u) return gate('For the team. Use your IIT Ropar Google account.');
+  try {
+    const r = await fetch((local ? 'http://127.0.0.1:9000/uses/n.json?ns=demo-thirty-default-rtdb&' : 'https://thirtyatrpr-default-rtdb.asia-southeast1.firebasedatabase.app/uses/n.json?') + 'auth=' + await u.getIdToken());
+    if (r.status === 401) return gate('This account isn\'t on the team list. If you\'re on the team, ask Yatharth to add you.'); if (!r.ok) throw 0;
+    data = await r.json() || {}; at = Date.now(); $('gate').hidden = true; $('inside').hidden = false; draw();
+  } catch (e) { if (!data) gate('Couldn\'t reach the server. Check your connection, then reload.'); }
+}
+// 7 full days against the 7 before them, once both exist: one busy day can't pass for growth.
+function trend(v, first) {
+  const t = today(), sum = (a) => [...Array(7).keys()].reduce((s, i) => s + (v[a - i] || 0), 0); if (first > t - 14) { return t - first >= 1 ? num(v[t - 1] || 0) + ' yesterday' : ''; }
+  const now = Math.round(sum(t - 1) / 7), then = Math.round(sum(t - 8) / 7); return 'About ' + num(now) + ' a day in the last week, ' + (now === then ? 'the same as' : (now > then ? 'up' : 'down') + ' from ' + num(then)) + ' the week before';
+}
+function draw() {
+  const t = today(), first = Math.min(t, ...KINDS.flatMap((k) => Object.keys(data[k[0]] || {}).map(Number))), from = Math.max(first, t - days + 1), n = Math.max(t - from + 1, Math.min(days, 14)), list = [...Array(n).keys()].map((i) => t - n + 1 + i);
+  if (table) {
+    const box = el('section', null, 'box'), d = el('div'), tb = el('table'), h = el('tr'), body = el('tbody'); d.append(el('h2', 'Day by day')); h.append(el('th', 'Day'), el('th', 'Opened it'), el('th', 'Android'), el('th', 'Downloads')); const th = el('thead'); th.append(h); tb.append(th, body);
+    list.filter((x) => x >= first).reverse().forEach((x) => { const r = el('tr'), c = el('th', x === t ? 'Today so far' : name(x, { weekday: 'short', day: 'numeric', month: 'short' })); c.scope = 'row'; r.append(c, ...KINDS.map((k) => el('td', num((data[k[0]] || {})[x] || 0)))); body.append(r); }); d.append(tb); box.append(d); return $('charts').replaceChildren(box);
+  }
+  $('charts').replaceChildren(...KINDS.map(([k, title, what]) => {
+    const v = data[k] || {}, box = el('section', null, 'box'), d = el('div'), big = el('div', null, 'big'); big.append(el('b', num(v[t] || 0)), el('span', 'today so far')); d.append(el('h2', title), el('p', what), big); const up = trend(v, first); if (up) d.append(el('p', up, 'up')); d.append(chart(k, title, v, list, first)); box.append(d); return box;
+  }));
+}
+function chart(k, title, v, list, first) {
+  const W = 600, H = 170, B = 24, S = 'http://www.w3.org/2000/svg', wrap = el('div', null, 'plot'), svg = document.createElementNS(S, 'svg'), tip = el('div', null, 'tip'), t = today(), top = Math.max(...list.map((x) => v[x] || 0));
+  const step = (m) => { const p = 10 ** Math.floor(Math.log10(Math.max(1, m / 2))); return [1, 2, 5, 10].map((f) => f * p).find((s) => s * 2 >= m) || 1; }, gap = step(top), max = gap * 2, y = (n) => (H - B) * (1 - n / max), X0 = 34, w = (W - X0) / list.length; wrap.style.setProperty('--c', 'var(--' + k + ')'); tip.hidden = true;
+  const make = (tag, o, text) => { const e = document.createElementNS(S, tag); for (const a in o) e.setAttribute(a, o[a]); if (text != null) e.textContent = text; return e; };
+  const px = wrap, size = () => px.clientWidth || 600; svg.setAttribute('role', 'img'); svg.setAttribute('tabindex', '0'); svg.setAttribute('aria-label', title + ', ' + short(list[0]) + ' to today. Highest ' + num(top) + ', today so far ' + num(v[t] || 0) + '. Arrow keys read each day.');
+  const paint = () => {
+    const full = size(), cw = (full - X0) / list.length, bw = Math.min(24, Math.max(2, cw - 2)), every = Math.ceil(list.length / Math.max(2, Math.floor((full - X0) / 74))); svg.setAttribute('viewBox', '0 0 ' + full + ' ' + H); svg.replaceChildren();
+    [0, gap, max].forEach((g) => svg.append(make('line', { x1: X0, x2: full, y1: y(g), y2: y(g) }), make('text', { x: X0 - 8, y: y(g) + 4, 'text-anchor': 'end' }, num(g))));
+    list.forEach((x, i) => { const n = v[x] || 0, cx = X0 + cw * (i + .5), g = make('g', {}); if (n) g.append(make('rect', { class: 'bar', x: cx - bw / 2, width: bw, y: y(n), height: H - B - y(n), ...(x === t ? { opacity: .62 } : {}) })); if ((list.length - 1 - i) % every === 0) svg.append(make('text', { x: x === t ? full : cx, y: H - 5, 'text-anchor': x === t ? 'end' : 'middle' }, x === t ? 'Today' : short(x)));
+      const show = () => { svg.querySelectorAll('g.on').forEach((o) => o.classList.remove('on')); g.classList.add('on'); tip.hidden = false; tip.textContent = (x === t ? 'Today so far' : name(x, { weekday: 'short', day: 'numeric', month: 'short' })) + ': ' + (x < first ? 'not counted yet' : num(n)); const half = tip.offsetWidth / 2; tip.style.left = Math.max(half, Math.min(full - half, cx)) + 'px'; svg.dataset.i = i; };
+      g.append(make('rect', { class: 'hit', x: cx - cw / 2, width: cw, y: 0, height: H - B })); g.addEventListener('pointerenter', show); g.addEventListener('click', show); g.show = show; svg.append(g); });
+  };
+  svg.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { tip.hidden = true; svg.querySelectorAll('g.on').forEach((o) => o.classList.remove('on')); } });
+  svg.addEventListener('keydown', (e) => { const m = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!m) return; e.preventDefault(); const all = svg.querySelectorAll('g'), i = svg.dataset.i == null ? all.length - 1 : Math.max(0, Math.min(all.length - 1, +svg.dataset.i + m)); all[i].show(); });
+  tip.setAttribute('role', 'status'); wrap.append(tip, svg); new ResizeObserver(() => { tip.hidden = true; paint(); }).observe(wrap); return wrap;
+}
+document.querySelectorAll('[data-days]').forEach((b) => { b.onclick = () => { days = +b.dataset.days; document.querySelectorAll('[data-days]').forEach((o) => o.setAttribute('aria-pressed', o === b)); draw(); }; });
+$('asTable').onclick = () => { table = !table; $('asTable').setAttribute('aria-pressed', table); draw(); };
+A.onAuthStateChanged(auth, read); document.addEventListener('visibilitychange', () => { if (!document.hidden && data && Date.now() - at > 6e4) read(); });
+document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--sky1').trim();
+</script>
+</body>
+</html>

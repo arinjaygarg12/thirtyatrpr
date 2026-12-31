@@ -1,7 +1,6 @@
 /* /spectate — no login. Three views over the shared engine (build/engine.js):
-   - Day: any cohort's day the way the dashboard's Squads panel shows friends — per start time, one
-     line per distinct activity, "who · what · @where · till", where "who" is named by division,
-     then group, then branch-qualified group, and entry ranges only when nothing coarser fits.
+   - Day: "Whose day?" as big blocks (build/picker.js), then that day as blocks (build/dayblocks.js): one per
+     thing happening, saying who it is for when only some of them have it, with the time all of them are free between.
    - Find a time: the busy heat-strip, best slots, fully-free days for the same cohort.
    - Rooms: every room on campus (all batches), study-rooms style — free/busy now, until when,
      who's next, the day's timeline; search a room to see its whole schedule. */
@@ -15,9 +14,9 @@ var state = {
   tab: 'day',
   iso: E.todayISO(),
   sel: { idxs: [], ops: [], label: '' },
-  durationMin: 60, days: 14, require100: false, heatSel: null, lastSlots: null,
+  durationMin: 60, days: 14, heatSel: null, lastSlots: null,
   room: { live: true, iso: E.todayISO(), t: null, q: '', filter: 'free', open: null, sort: 'free-long' },
-  course: { q: '', filter: 'all', open: null, limit: 40 }
+  course: { q: '', filter: 'fresher', open: null, limit: 40 }
 };
 var picker;
 
@@ -33,26 +32,11 @@ function setTab(tab, fromUser){
   document.getElementById('view-rooms').hidden = tab !== 'rooms';
   try { history.replaceState(null, '', '#' + tab); } catch(e){}
   renderActive();
-  if(fromUser && changed){
-    // On a phone the picker sits above the view: fold it to one line so the new view shows right
-    // under it (no page scrolling — the folded picker is enough to make the switch visible).
-    var phone = window.matchMedia && window.matchMedia('(max-width:880px)').matches;
-    if(phone && state.sel.idxs.length) setWhoCollapsed(true);
-    var view = document.getElementById('view-' + tab);
-    if(view){ view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter'); }
-  }
-}
-function setWhoCollapsed(on){
-  document.getElementById('whoPanel').classList.toggle('collapsed', on);
-  document.getElementById('whoToggle').textContent = on ? 'Change' : 'Done';
-}
-function renderWhoSummary(){
-  var idxs = state.sel.idxs;
-  document.getElementById('whoSummary').innerHTML = idxs.length
-    ? '<b>' + esc(state.sel.label) + '</b> · ' + idxs.length + ' student' + (idxs.length === 1 ? '' : 's')
-    : 'nobody picked yet';
+  document.getElementById('tabs').setAttribute('data-at', tab);
+  if(fromUser && changed){ var v = document.getElementById('view-' + tab); if(v){ v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); } }
 }
 function renderActive(){
+  document.getElementById('cohortLayout').classList.toggle('nobody', !state.sel.idxs.length);
   if(state.tab === 'day') renderDay();
   else if(state.tab === 'time') renderTime();
   else if(state.tab === 'courses') renderCourses();
@@ -61,63 +45,21 @@ function renderActive(){
 
 /* ================= Day ================= */
 function renderDay(){
-  var iso = state.iso;
-  document.getElementById('dayDate').innerHTML = esc(E.dateLabel(iso)) + (iso === E.todayISO() ? ' <span class="muted">· today</span>' : '') + ' <span class="mp-caret">&#9662;</span>';
-  var box = document.getElementById('dayView');
-  MonthPick.slide(box, renderDay.lastIso, iso); renderDay.lastIso = iso;
-  var idxs = state.sel.idxs;
-  if(!idxs.length){
-    box.innerHTML = '<div class="empty-hint">Pick students in “who” — a division, a group, an HS section, a lab batch — and their whole day appears here, laid out like the dashboard’s Squads panel.</div>';
-    return;
-  }
-  var d = E.cohortDay(idxs, iso);
-  var html = '<div class="cohort-head"><b>' + esc(state.sel.label) + '</b> · ' + idxs.length + ' student' + (idxs.length === 1 ? '' : 's') + '</div>';
-  var c = E.contactsFor(idxs);
-  if(c.brs.length && c.brs.length <= 8){
-    html += '<div class="contacts">BRs: ' + c.brs.map(function(b){ return E.bshort(b.branch) + '/' + b.group + ' <b>' + esc(b.reps.map(function(r){ return r.name; }).join(', ')) + '</b>'; }).join(' · ') +
-      (c.verifiers.length && c.verifiers.length <= 6 ? '<br>schedule checked by ' + c.verifiers.map(function(v){ return '<b>' + esc(v.name) + '</b> (' + E.bshort(v.branch) + (v.group ? '/' + v.group : '') + ')'; }).join(', ') : '') + '</div>';
-  }
-  d.notes.forEach(function(n){ html += '<div class="day-note">' + esc(n) + '</div>'; });
-  html += '<div class="together"><b>' + (idxs.length === 1 ? 'Free' : 'Everyone free') + '</b> ' +
-    (d.together.length ? d.together.map(function(w){ return E.toHHMM(w[0]) + ' – ' + E.toHHMM(w[1]); }).join(' · ') : 'no common gap of 30+ min between 8 AM and 9 PM') + '</div>';
-  if(!d.timeline.length && !d.untimed.length) html += '<div class="empty-hint">Nothing scheduled.</div>';
-  d.timeline.forEach(function(slot){
-    html += '<div class="slot"><div class="slot-time">' + E.toHHMM(slot.sMin) + '</div><div class="slot-rows">';
-    slot.rows.forEach(function(r){ html += rowHtml(r, idxs.length > 1); });
-    if(slot.free.length && slot.free.length < idxs.length){
-      html += '<div class="free-line">free: ' + esc(slot.freeLabel.join(' + ')) + ' <span>(' + slot.free.length + ')</span></div>';
-    }
-    html += '</div></div>';
+  var iso = state.iso, box = document.getElementById('dayView'), idxs = state.sel.idxs; if(!idxs.length){ box.innerHTML = ''; return; }
+  document.getElementById('dayDate').innerHTML = esc(E.dateLabel(iso)) + ' <span class="mp-caret">&#9662;</span>'; document.getElementById('todayBtn').hidden = iso === E.todayISO();
+  document.getElementById('weekStrip').innerHTML = BLOCKS.week(idxs, iso);
+  var d = E.cohortDay(idxs, iso), many = idxs.length > 1, now = iso === E.todayISO() ? E.nowMinutes() : null, c = E.contactsFor(idxs);
+  var html = d.notes.map(BLOCKS.note).join('');
+  if(!d.timeline.length && !d.untimed.length) html += '<div class="bk-none"><b>Nothing on this day</b><p>' + (many ? 'All of them are free.' : 'Free all day.') + '</p></div>';
+  else html += BLOCKS.day(d, {
+    block: function(r){ return BLOCKS.block(r, { many: many, now: now, roomAttr: function(it){ return 'data-room="' + esc(it.venue) + '" data-t="' + (it.sMin == null ? 600 : it.sMin) + '" role="button" tabindex="0"'; }, extra: (r.item.source === 'overlay' ? '<span class="bk-tag">Just changed</span>' : '') + E.seatListHtml(r, esc) }); },
+    after: function(s){ return s.free.length && s.free.length < idxs.length ? '<p class="bk-rest">Free: ' + esc(s.freeLabel.join(' + ')) + ' (' + s.free.length + ')</p>' : ''; },
+    gap: function(w){ return '<div class="bk-gap"><span>' + (many ? 'Everyone is free ' : 'Free ') + BLOCKS.span(w[0], w[1]) + '</span><button class="bk-do" data-free="' + w[0] + '">Free rooms then</button></div>'; }
   });
-  if(d.untimed.length){
-    html += '<div class="slot"><div class="slot-time">time tbc</div><div class="slot-rows">';
-    d.untimed.forEach(function(r){ html += rowHtml(r, idxs.length > 1); });
-    html += '</div></div>';
-  }
-  box.innerHTML = html;
-}
-// A line everyone in the selection shares just says "all" (quietly) — the who-label is there to
-// point out the lines that DIFFER between the students picked.
-// A room name may wrap between words, never inside one ("SRC-005" stays whole; the browser would
-// otherwise break it at the hyphen), and the "@" stays glued to the room.
-function venueHtml(v){
-  return '@\u00a0' + esc(v).split(' ').map(function(w){ return '<span class="nw">' + w + '</span>'; }).join(' ');
-}
-function whoHtml(label){
-  var t = label.join(' + ');
-  return t === 'everyone selected' ? '<span class="row-who all">all</span>' : '<span class="row-who">' + esc(t) + '</span>';
-}
-function rowHtml(r, showWho){
-  var it = r.item;
-  return '<div class="row"><div class="row-main">' +
-    (showWho ? whoHtml(r.label) : '') +
-    '<span class="row-what" style="color:' + it.color + '">' + esc(it.title) + '</span>' +
-    (it.code && it.code !== it.title ? '<span class="row-code">' + esc(it.code) + '</span>' : '') +
-    (it.source === 'overlay' ? '<span class="row-badge live">live update</span>' : '') +
-    (it.venue ? '<span class="row-where link" data-room="' + esc(it.venue) + '">' + venueHtml(it.venue) + '</span>' : '') +
-    (it.eMin != null ? '<span class="row-till">till ' + E.toHHMM(it.eMin) + '</span>' : (it.rawTime ? '<span class="row-till">' + esc(it.rawTime) + '</span>' : '')) +
-    (it.venueMovedFrom ? '<span class="row-moved">moved from ' + esc(it.venueMovedFrom) + '</span>' : '') +
-    E.seatListHtml(r, esc) + '</div></div>';
+  box.innerHTML = html; BLOCKS.land(box, iso + '|' + idxs.join());
+  var names = function(l){ return l.map(function(r){ return r.name; }).join(', '); };
+  document.getElementById('contacts').textContent = (c.brs.length && c.brs.length <= 8 ? 'Branch reps: ' + c.brs.map(function(b){ return names(b.reps) + ' (' + E.bshort(b.branch) + ' ' + b.group + ')'; }).join(', ') + '. ' : '') +
+    (c.verifiers.length && c.verifiers.length <= 6 ? 'Timetable checked by ' + c.verifiers.map(function(v){ return v.name + ' (' + E.bshort(v.branch) + (v.group ? ' ' + v.group : '') + ')'; }).join(', ') + '.' : '');
 }
 
 /* ================= Find a time ================= */
@@ -137,7 +79,7 @@ function renderTime(){
   var idxs = state.sel.idxs;
   var strip = document.getElementById('heatStrip'), axis = document.getElementById('heatAxis');
   if(!idxs.length){
-    strip.innerHTML = '<div class="empty-hint">Pick students in “who” to light this up.</div>';
+    strip.innerHTML = '<div class="empty-hint">Choose who first.</div>';
     axis.innerHTML = ''; document.getElementById('heatDetail').innerHTML = '';
     document.getElementById('slotResults').innerHTML = ''; document.getElementById('bestDays').innerHTML = '';
     return;
@@ -183,21 +125,19 @@ function renderSlots(students, isoList){
   var mealHit = function(r){ return E.mealWindows(r.iso).some(function(w){ return Math.max(w.s, r.ws) < Math.min(w.e, r.we); }) ? 1 : 0; };
   results.forEach(function(r){ r.meal = mealHit(r); });
   results.sort(function(a, b){ return (b.pct - a.pct) || (a.meal - b.meal) || (a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : a.ws - b.ws); });
-  if(state.require100) results = results.filter(function(r){ return r.free === r.total; });
-  var out = E.diversifySlots(results, 10, 2);
-  state.lastSlots = out;
-  if(!out.length){ el.innerHTML = '<div class="empty-hint">No slot found — try a shorter duration or a longer look-ahead.</div>'; return; }
+  var out = E.diversifySlots(results, 8, 2);
+  state.lastSlots = out; el.setAttribute('data-n', out.length);
+  if(!out.length){ el.innerHTML = '<div class="empty-hint">No time works. Try a shorter one, or look further ahead.</div>'; return; }
   el.innerHTML = out.map(function(s){
-    var pct = Math.round(s.pct*100);
-    return '<div class="slot-row"><span class="slot-date">' + E.dateLabel(s.iso) + '</span><span class="time-label">' + E.toHHMM(s.ws) + ' – ' + E.toHHMM(s.we) + '</span>' +
-      '<span class="pct pct-' + (pct >= 90 ? 'hi' : pct >= 60 ? 'mid' : 'lo') + '">' + s.free + '/' + s.total + ' · ' + pct + '%</span></div>';
+    return '<button class="' + (s.pct >= .9 ? '' : s.pct >= .6 ? 'mid' : 'lo') + '" data-slot="' + s.iso + '|' + s.ws + '"><small>' + esc(E.dateLabel(s.iso)) + '</small><b>' + BLOCKS.span(s.ws, s.we) + '</b><small>' +
+      (s.free === s.total ? (s.total === 1 ? 'Free' : 'Everyone is free') : s.free + ' of ' + s.total + ' are free') + (s.meal ? ', in a mess hour' : '') + '</small></button>';
   }).join('');
 }
 function renderBestDays(students, isoList){
   var el = document.getElementById('bestDays');
   var cal = E.DATA.calendar;
   var days = isoList.filter(function(iso){ return !students.some(function(s){ return E.busyIntervals(s, iso).length; }); });
-  if(!days.length){ el.innerHTML = '<div class="empty-hint">No fully free day for this selection in range.</div>'; return; }
+  if(!days.length){ el.innerHTML = '<div class="empty-hint">None in that time.</div>'; return; }
   el.innerHTML = days.map(function(iso){
     var label = (cal.holidays && cal.holidays[iso]) || (cal.noClassDays && cal.noClassDays[iso]) || 'nothing scheduled';
     return '<div class="slot-row"><span class="slot-date">' + E.dateLabel(iso) + '</span><span class="muted">' + esc(label) + '</span></div>';
@@ -243,6 +183,9 @@ function describeStatus(st, t){
   var rest = st.next ? ' · free ' + E.toHHMM(st.until) + '–' + E.toHHMM(st.next.s) : ' · free after';
   return { pill: 'busy', line: '<b>' + esc(cur.code) + '</b> ' + esc(cur.title !== cur.code ? cur.title : '') + ' <span class="muted">(' + esc(cur.who) + ')</span><br>till <b>' + E.toHHMM(st.until) + '</b>' + (st.next ? rest : '') };
 }
+// Where each room is, nearest to most first-year classes first. The last one holds rooms the college hasn't placed.
+var BLOCK = [['LHC, ground floor', 'LHC ground', '#2f86e0', 'lhc'], ['LHC, upstairs', 'LHC upstairs', '#1f9a6b', 'lhc1'], ['SAB, ground floor', 'SAB ground', '#d8432f', 'sab'], ['SAB, upstairs', 'SAB upstairs', '#e0458c', 'saba'], ['Computer Science', 'CS', '#7d4fd0', 'cse'], ['Electrical', 'Electrical', '#d9650b', 'ee'], ['Mechanical', 'Mechanical', '#0f8f8a', 'me'], ['Chemistry', 'Chemistry', '#b8389a', 'chem'], ['Big halls', 'Big halls', '#b07a00', 'senate'], ['Elsewhere', 'Elsewhere', '#46558f', '']];   // name, short name, colour, its picture on the campus
+function blockOf(v){ var n = v.name.toUpperCase(); return /(SRC|LHC)[- ]?1\d\d/.test(n) ? 1 : /SRC|LHC|^M-?[1-6]\b/.test(n) ? 0 : /SENATE|AUDI/.test(n) ? 8 : /^S-?0|\bB-?004\b|KHORANA/.test(n) ? 2 : /^S-?[1-9]|\bSAB\b/.test(n) ? 3 : /^CS[- ]?(\d|SH|LAB)/.test(n) ? 4 : /^EE-?(\d|SH)/.test(n) ? 5 : /^ME-?(\d|SH)/.test(n) ? 6 : /^CY-?(\d|SH)/.test(n) ? 7 : 9; }
 function renderRooms(){
   var at = roomTime();
   syncRoomInputs();
@@ -258,18 +201,23 @@ function renderRooms(){
   document.getElementById('roomsSummary').innerHTML = '<b>' + freeCount + '</b> of ' + rows.length + ' rooms free · ' +
     esc(E.dateLabel(at.iso)) + ', ' + E.toHHMM(at.t) + (state.room.live ? ' (now)' : '') + (q ? ' · ' + list.length + ' match' + (list.length === 1 ? '' : 'es') : '');
   var ticks = '<div class="tl-ticks"><span>8 AM</span><span>11</span><span>2 PM</span><span>5</span><span>9 PM</span></div>';
-  document.getElementById('roomGrid').innerHTML = list.length ? list.map(function(r){
-    var d = describeStatus(r.st, at.t);
-    var open = state.room.open === r.v.key;
-    var html = '<div class="room-card' + (open ? ' expanded' : '') + '" data-key="' + r.v.key + '">' +
-      '<div class="room-top"><span class="room-name">' + esc(r.v.name) + '</span><span class="pill ' + d.pill + '">' + d.pill + '</span></div>' +
-      (r.v.desc ? '<div class="room-desc">' + esc(r.v.desc) + '</div>' : '') +
-      '<div class="room-line">' + d.line + '</div>' +
-      E.timelineBar(r.st.blocks, { at: at.t, from: 480, to: 1260, blockClass: function(b){ return b.bookings.every(function(x){ return x.batch === 'other'; }) ? 'other' : ''; } }) + ticks;
-    if(open) html += '<div class="room-detail">' + roomDetail(r.v, at) + '</div>';
-    return html + '</div>';
-  }).join('') : '<div class="empty-hint">' + (q ? 'No room matches “' + esc(state.room.q) + '”.' : 'Every room is booked at this time.') + '</div>';
-  renderLeaderboard();
+  var card = function(r){
+    var d = describeStatus(r.st, at.t), open = state.room.open === r.v.key, about = r.v.desc.replace(/^S\. ?RadhaKrishnan Complex \(LHC\) \u2014 |^Classroom of /g, '').replace(/^Classroom of /, '').replace(/^(\d+) Capacity.*$/, '$1 seats');
+    return '<div class="room-card' + (open ? ' expanded' : '') + '" data-key="' + r.v.key + '"><div class="room-top"><span class="room-name">' + esc(r.v.name) + (/^\d+ seats$/.test(about) ? ' <small>' + about + '</small>' : '') + '</span><span class="pill ' + d.pill + '">' + d.pill + '</span></div>' +
+      '<div class="room-line">' + d.line + '</div>' + E.timelineBar(r.st.blocks, { at: at.t, from: 480, to: 1260, blockClass: function(b){ return b.bookings.every(function(x){ return x.batch === 'other'; }) ? 'other' : ''; } }) +
+      (open ? ticks + '<div class="room-detail">' + roomDetail(r.v, at) + '</div>' : '') + '</div>';
+  };
+  // One card for each building, so the rooms near you are together.
+  var by = {}, order = [], first = state.room.sort === 'free-long' || state.room.sort === 'name';
+  list.forEach(function(r){ var k = blockOf(r.v); if(!by[k]){ by[k] = []; order.push(k); } by[k].push(r); });
+  if(first) order.sort(function(a, b){ return a - b; });
+  var cards = order.map(function(k){ var f = by[k].filter(function(r){ return r.st.free; }).length; return '<section class="deck-card block" style="--b:' + BLOCK[k][2] + '"><header>' + (BLOCK[k][3] ? '<i data-view="' + BLOCK[k][3] + '|' + Math.floor(Math.max(0, at.t) / 15) * 15 + '"></i>' : '') + '<h3>' + BLOCK[k][0] + '</h3><b>' + f + ' free</b></header>' + by[k].map(card).join('') + '</section>'; });
+  DECK.keep(document.getElementById('view-rooms'), function(){
+    document.getElementById('roomGrid').innerHTML = !list.length ? '<div class="empty-hint">' + (q ? 'No room matches \u201c' + esc(state.room.q) + '\u201d.' : 'Every room is booked at this time.') + '</div>' :
+      (order.length > 1 ? '<div class="deck-tabs">' + order.map(function(k, i){ return '<button class="chip" style="--b:' + BLOCK[k][2] + '" data-card="rooms|' + i + '">' + BLOCK[k][1] + '</button>'; }).join('') + '</div>' : '') +
+      DECK.html('rooms', '', cards);
+  });
+  document.dispatchEvent(new CustomEvent('thirty:views')); renderLeaderboard();
 }
 function roomDetail(v, at){
   var bookings = E.venueOccupancy(at.iso)[v.key] || [];
@@ -323,8 +271,8 @@ function renderCourses(){
   var q = cs.q.trim().toLowerCase();
   var rows = courseRows().filter(function(r){
     var c = r.c;
-    if(cs.filter === 'fresher' && !c.fresher) return false;
-    if(cs.filter === 'other' && !c.other) return false;
+    if(!q && cs.filter === 'fresher' && !c.fresher) return false;   // a search looks through all of them
+    if(!q && cs.filter === 'other' && !c.other) return false;
     if(!q) return true;
     return (c.code + ' ' + (c.title || '') + ' ' + (c.instructor || '')).toLowerCase().indexOf(q) !== -1;
   });
@@ -344,7 +292,7 @@ function courseCardHtml(r){
   if(nx){
     var ss = nx.session;
     next = '<div class="course-next' + (nx.ongoing ? ' now' : '') + '">' + (nx.ongoing ? '<b>On now</b> till ' + E.toHHMM(ss.e) : 'Next <b>' + esc(relDay(nx.iso)) + ' ' + E.toHHMM(ss.s) + '</b>') +
-      (ss.venue ? ' @ ' + esc(ss.venue) : '') + (ss.label ? ' <span class="muted">· ' + esc(ss.label) + '</span>' : '') + '</div>';
+      (ss.venue ? ' @ ' + esc(ss.venue) : '') + (ss.label && ss.label !== 'other batches' ? ' <span class="muted">· ' + esc(ss.label) + '</span>' : '') + '</div>';
   } else next = '<div class="course-next muted">No session in the next two weeks' + (c.floated ? '' : ' — not floated') + '</div>';
   var meta = [c.instructor, c.students ? c.students + ' students' : null].filter(Boolean).join(' · ');
   var html = '<div class="course-card' + (open ? ' expanded' : '') + '" data-course="' + c.code + '">' +
@@ -402,7 +350,7 @@ function init(){
   E.mountThemeSwitcher(document.getElementById('themeSwitch'));
   picker = PICKER.mount(document.getElementById('picker'), {
     query: true,   // the set-query builder (∪ ∩ − ¬, brackets)
-    onChange: function(sel){ state.sel = sel; state.heatSel = null; renderWhoSummary(); renderActive(); }
+    onChange: function(sel){ state.sel = sel; state.heatSel = null; renderActive(); }
   });
   var opts = [];
   for(var m=7*60; m<=22*60; m+=30) opts.push('<option value="' + m + '">' + E.toHHMM(m) + '</option>');
@@ -411,15 +359,14 @@ function init(){
   document.getElementById('tabs').addEventListener('click', function(e){
     var b = e.target.closest('.tab'); if(b) setTab(b.getAttribute('data-tab'), true);
   });
-  document.getElementById('whoToggle').addEventListener('click', function(){
-    setWhoCollapsed(!document.getElementById('whoPanel').classList.contains('collapsed'));
-  });
-  renderWhoSummary();
-  setWhoCollapsed(false); // starts open — so the button reads "Done", not "Change".
   // Tap the date for a month picker (build/monthpick.js).
   MonthPick.attach({ anchor: document.getElementById('dayDate'), getIso: function(){ return state.iso; },
     onPick: function(iso){ state.iso = iso; renderDay(); } });
+  document.getElementById('view-day').addEventListener('keydown', function(e){ if((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-room]')){ e.preventDefault(); e.target.click(); } });
   document.getElementById('view-day').addEventListener('click', function(e){
+    var day = e.target.closest('[data-pick]'); if(day){ state.iso = day.getAttribute('data-pick'); renderDay(); return; }
+    if(e.target.closest('[data-go]')){ setTab('time', true); return; }
+    var gap = e.target.closest('[data-free]'); if(gap){ openRoomsAt('', state.iso, +gap.getAttribute('data-free')); return; }
     var nav = e.target.closest('[data-day]');
     if(nav){
       var v = nav.getAttribute('data-day');
@@ -429,8 +376,7 @@ function init(){
     var room = e.target.closest('[data-room]');
     if(room){
       var item = room.getAttribute('data-room');
-      var now = state.iso === E.todayISO() ? E.nowMinutes() : 600;
-      openRoomsAt(E.venueNameFor(item), state.iso, now);
+      openRoomsAt(E.venueNameFor(item), state.iso, +room.getAttribute('data-t'));
     }
   });
   document.getElementById('view-time').addEventListener('click', function(e){
@@ -441,17 +387,17 @@ function init(){
     var more = e.target.closest('[data-rooms-at]');
     if(more && state.heatSel){ e.preventDefault(); openRoomsAt('', state.heatSel.iso, state.heatSel.hour*60); }
   });
-  document.getElementById('durationInput').addEventListener('change', function(e){ state.durationMin = Math.max(15, +e.target.value || 60); renderTime(); });
-  document.getElementById('daysInput').addEventListener('change', function(e){ state.days = Math.max(1, Math.min(60, +e.target.value || 14)); renderTime(); });
-  document.getElementById('require100Input').addEventListener('change', function(e){ state.require100 = e.target.checked; renderTime(); });
+  [['longSeg', 'min', 'durationMin'], ['withinSeg', 'days', 'days']].forEach(function(o){ var seg = document.getElementById(o[0]); seg.addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return; state[o[2]] = +b.getAttribute('data-' + o[1]); Array.prototype.forEach.call(seg.children, function(x){ x.classList.toggle('on', x === b); }); renderTime(); BLOCKS.land(document.getElementById('slotResults'), state.durationMin + '|' + state.days);
+  }); });
+  document.getElementById('slotResults').addEventListener('click', function(e){ var b = e.target.closest('[data-slot]'); if(b){ var x = b.getAttribute('data-slot').split('|'); openRoomsAt('', x[0], +x[1]); } });
   document.getElementById('copySummaryBtn').addEventListener('click', function(){
     var s = state.lastSlots && state.lastSlots[0];
     if(!s) return;
-    var text = '📅 Proposed: ' + E.dateLabel(s.iso) + ', ' + E.toHHMM(s.ws) + '–' + E.toHHMM(s.we) + ' — ' + s.free + '/' + s.total + ' (' + Math.round(s.pct*100) + '%) of ' + state.sel.label + ' free.';
-    var alt = state.lastSlots[1];
-    if(alt) text += ' Alt: ' + E.dateLabel(alt.iso) + ' ' + E.toHHMM(alt.ws) + '–' + E.toHHMM(alt.we) + ', ' + Math.round(alt.pct*100) + '% free.';
+    var say = function(x){ return E.dateLabel(x.iso) + ', ' + BLOCKS.span(x.ws, x.we) + ' (' + (x.free === x.total ? 'everyone in ' + state.sel.label + ' is free' : x.free + ' of ' + x.total + ' in ' + state.sel.label + ' are free') + ')'; }, alt = state.lastSlots[1];
+    var text = 'How about ' + say(s) + '?' + (alt ? ' Or ' + say(alt) + '.' : '');
     try { navigator.clipboard.writeText(text); } catch(err){}
-    var hint = document.getElementById('copyHint'); hint.textContent = text; hint.style.display = 'block';
+    var hint = document.getElementById('copyHint'); hint.textContent = 'Copied: ' + text; hint.style.display = 'block';
   });
 
   document.getElementById('courseSearch').addEventListener('input', function(e){ state.course.q = e.target.value; state.course.limit = 40; if(!e.target.value) state.course.open = null; renderCourses(); });
@@ -475,6 +421,7 @@ function init(){
     var el = document.querySelector('.course-card.expanded');
     if(el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
+  DECK.watch(document.getElementById('view-rooms'));
   document.getElementById('roomSearch').addEventListener('input', function(e){ state.room.q = e.target.value; if(!e.target.value) state.room.open = null; renderRooms(); });
   document.getElementById('roomFilter').addEventListener('click', function(e){
     var b = e.target.closest('button'); if(!b) return;

@@ -3,6 +3,23 @@ import re
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# ---- the launch switch ----
+# False: / is the dashboard and the new home page is the unlisted /home-draft-1.
+# True:  / is the new home page, the dashboard moves to /classic, and /classic, /spectate and /br get semester 2's data too.
+#        It refuses to build until build/sem2.json has a timetable, so nobody is told they have a free day.
+# ?data=sem1 opens semester 1 on the new page either way. To rehearse, without touching public/:
+#   LAUNCH_TO=<a folder> LAUNCH_SEM2=<a filled-in copy of sem2.json> python3 build/splice.py
+LAUNCH = False
+# ---- the waiting page ----
+# True: / is build/teaser_template.html (one picture, public/teaser.webp, and a countdown; no words) and /classic, /spectate, /br and /dashboard-app-preview lead to it,
+#       so nobody takes Semester 1's classes for Semester 2's. The team's /home-draft-1 and /map-draft-1 stay open, and the waiting
+#       page never mentions them. Turning LAUNCH on ends this by itself.
+TEASER = True
+PUB = os.environ.get('LAUNCH_TO') or BASE + '/public'
+if os.environ.get('LAUNCH_TO'): LAUNCH = True
+TEASER = TEASER and not LAUNCH
+SEM2 = os.environ.get('LAUNCH_SEM2') or BASE + '/build/sem2.json'
+
 template = open(BASE + '/build/index_template_dashboard.html', 'r', encoding='utf-8').read()
 data_js = open(BASE + '/build/thirty_data.js', 'r', encoding='utf-8').read()
 app_js = open(BASE + '/build/app3.js', 'r', encoding='utf-8').read()
@@ -15,7 +32,19 @@ kaizen_bridge_js = open(BASE + '/build/kaizen_bridge.js', 'r', encoding='utf-8')
 # Shared by the two sub-pages only (/spectate, /br) — the schedule/cohort/room engine, the cohort
 # picker built on it, and the themed look (same colour themes + Theme A/B as the dashboard).
 engine_js = open(BASE + '/build/engine.js', 'r', encoding='utf-8').read()
+import json as _json
+_sem2 = {k: v for k, v in _json.load(open(SEM2, 'r', encoding='utf-8')).items() if k[0] != '_'}
+if LAUNCH:
+    if not any(_sem2['timetable'].values()): raise SystemExit('splice.py: LAUNCH is on, but sem2.json has no timetable yet')
+    _all = _json.load(open(BASE + '/build/thirty_data.json', 'r', encoding='utf-8')); _el = _sem2.get('hsElectives') or {}
+    _all.update({k: v for k, v in _sem2.items() if k not in ('hsElectives', 'courseNames')}); _all['courseNames'].update(_sem2['courseNames'])
+    for _e, _s in _all['roster'].items(): _s.pop('hs113Group', None); _s['hsElective'] = _el.get(_e)
+    data_js = 'var THIRTY_DATA = ' + _json.dumps(_all, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/') + ';\n'
 picker_js = open(BASE + '/build/picker.js', 'r', encoding='utf-8').read()
+dayblocks_js = open(BASE + '/build/dayblocks.js', 'r', encoding='utf-8').read()   # the day as blocks, for /spectate and /br
+deck_js, deck_css = [open(BASE + '/build/deck.' + x, 'r', encoding='utf-8').read() for x in ('js', 'css')]   # rows of cards to swipe
+dayblocks_js = deck_js + dayblocks_js
+day_css = open(BASE + '/build/dayblocks.css', 'r', encoding='utf-8').read() + deck_css
 monthpick_js = open(BASE + '/build/monthpick.js', 'r', encoding='utf-8').read()
 monthpick_css = open(BASE + '/build/monthpick.css', 'r', encoding='utf-8').read()
 sub_theme_css = open(BASE + '/build/sub_theme.css', 'r', encoding='utf-8').read()
@@ -199,7 +228,7 @@ BR_LABEL = '  <div class="bl-sub"><span><b>&#128736;&#65039;</b> BR Tools</span>
 
 
 def inject_shared(html, label):
-    for ph, val in [('/*__SUB_THEME_CSS__*/', sub_theme_css), ('/*__ENGINE_JS__*/', engine_js), ('/*__PICKER_JS__*/', picker_js), ('/*__MONTHPICK_JS__*/', monthpick_js)]:
+    for ph, val in [('/*__SUB_THEME_CSS__*/', sub_theme_css), ('/*__ENGINE_JS__*/', engine_js), ('/*__DAY_CSS__*/', day_css), ('/*__DAYBLOCKS_JS__*/', dayblocks_js), ('/*__PICKER_JS__*/', picker_js), ('/*__MONTHPICK_JS__*/', monthpick_js)]:
         if ph not in html:
             raise SystemExit('splice.py: ' + label + ' is missing ' + ph + ' — aborting')
         html = html.replace(ph, val)
@@ -216,7 +245,22 @@ out = out.replace('__DEV_BUILD_TOKEN__', str(int(_time.time())))
 if '/*__THIRTY_DATA__*/' in out or '/*__APP_JS__*/' in out or '/*__LIVE_OVERLAY_JS__*/' in out or '/*__KAIZEN_BRIDGE_JS__*/' in out or '/*__MONTHPICK_JS__*/' in out or '/*__MONTHPICK_CSS__*/' in out:
     raise SystemExit('splice.py: a placeholder was not replaced — aborting')
 
-for target in [BASE + '/public/index.html', BASE + '/public/dashboard-app-preview.html']:
+if LAUNCH: out = out.replace('<title>', '<meta name="robots" content="noindex">\n<title>', 1)
+if TEASER:
+    _start = _sem2['calendar']['classesStart']
+    _t = open(BASE + '/build/teaser_template.html', 'r', encoding='utf-8').read()
+    _t = _t.replace('__START__', _start)
+    # It must not give the new page away: no campus, no 3D code, no drafts.
+    if re.search(r'draft-1|campus|WORLD|__START__', _t, re.I): raise SystemExit('splice.py: the waiting page gives something away: ' + re.search(r'draft-1|campus|WORLD|__\w+__', _t, re.I).group(0))
+    with open(PUB + '/index.html', 'w', encoding='utf-8') as f: f.write(_t)
+    print('wrote', PUB + '/index.html', 'size:', len(_t))
+TO_TEASER = '<!DOCTYPE html>\n<html lang="en">\n<meta charset="UTF-8">\n<meta name="robots" content="noindex">\n<title>THIRTY@RPR</title>\n<meta http-equiv="refresh" content="0; url=/">\n<script>location.replace(\'/\');</script>\n<p><a href="/">THIRTY@RPR</a></p>\n</html>\n'
+def closed(html, name):   # the page as it was is kept in .built/ (never published) so the tests still check it
+    os.makedirs(BASE + '/.built', exist_ok=True)
+    with open(BASE + '/.built/' + name, 'w', encoding='utf-8') as f: f.write(html)
+    return TO_TEASER
+if TEASER: out = closed(out, 'index.html')
+for target in ([PUB + '/classic.html'] if LAUNCH else [PUB + '/classic.html', PUB + '/dashboard-app-preview.html'] if TEASER else [PUB + '/index.html', PUB + '/dashboard-app-preview.html']):
     with open(target, 'w', encoding='utf-8') as f:
         f.write(out)
     print('wrote', target, 'size:', len(out))
@@ -235,12 +279,13 @@ if '/*__THIRTY_DATA__*/' in spectate_out or '/*__SPECTATE_JS__*/' in spectate_ou
 spectate_out = spectate_out.replace('/*__LIVE_OVERLAY_JS__*/', live_overlay_js)
 if '/*__LIVE_OVERLAY_JS__*/' in spectate_out:
     raise SystemExit('splice.py: spectate\'s live-overlay placeholder was not replaced — aborting')
-spectate_target = BASE + '/public/spectate.html'
+if TEASER: spectate_out = closed(spectate_out, 'spectate.html')
+spectate_target = PUB + '/spectate.html'
 with open(spectate_target, 'w', encoding='utf-8') as f:
     f.write(spectate_out)
 print('wrote', spectate_target, 'size:', len(spectate_out))
-os.makedirs(BASE + '/public/spectate', exist_ok=True)
-with open(BASE + '/public/spectate/index.html', 'w', encoding='utf-8') as f:
+os.makedirs(PUB + '/spectate', exist_ok=True)
+with open(PUB + '/spectate/index.html', 'w', encoding='utf-8') as f:
     f.write(spectate_out)
 
 # /br — Branch Rep live schedule-overlay tool. Its own template/script, own Firestore write access
@@ -256,8 +301,9 @@ br_out = with_splash(inject_shared(br_template, '/br'), BR_LABEL).replace('/*__T
 br_out = br_out.replace('/*__BR_JS__*/', br_js)
 if '/*__THIRTY_DATA__*/' in br_out or '/*__BR_JS__*/' in br_out:
     raise SystemExit('splice.py: a /br placeholder was not replaced — aborting')
-os.makedirs(BASE + '/public/br', exist_ok=True)
-br_target = BASE + '/public/br/index.html'
+os.makedirs(PUB + '/br', exist_ok=True)
+if TEASER: br_out = closed(br_out, 'br.html')
+br_target = PUB + '/br/index.html'
 with open(br_target, 'w', encoding='utf-8') as f:
     f.write(br_out)
 print('wrote', br_target, 'size:', len(br_out))
@@ -275,7 +321,109 @@ kz_out = inject_shared(kz_template, '/kaizen') if '/*__ENGINE_JS__*/' in kz_temp
 kz_out = kz_out.replace('/*__KAIZEN_ROSTER__*/', json.dumps({'students': _students, 'members': _members}, ensure_ascii=False, separators=(',', ':')))
 if '/*__' in kz_out:
     raise SystemExit('splice.py: a /kaizen placeholder was not replaced — aborting')
-os.makedirs(BASE + '/public/kaizen', exist_ok=True)
-with open(BASE + '/public/kaizen/index.html', 'w', encoding='utf-8') as f:
+os.makedirs(PUB + '/kaizen', exist_ok=True)
+with open(PUB + '/kaizen/index.html', 'w', encoding='utf-8') as f:
     f.write(kz_out)
-print('wrote', BASE + '/public/kaizen/index.html', 'size:', len(kz_out))
+print('wrote', PUB + '/kaizen/index.html', 'size:', len(kz_out))
+
+# /home-draft-1 — the team's draft of a new home page (every feature as its own app). Not linked from the dashboard yet.
+# The people in build/team.json are shown in its Team app and written to CONTRIBUTORS.md, so the two always agree.
+_team = json.load(open(BASE + '/build/team.json', 'r', encoding='utf-8'))
+_data_people = [[n, b] for b, n in re.findall(r'<span class="contributor-row-branch">(.*?)</span>.*?<span class="contributor-name-link">(.*?)</span>', site_footer_html)]
+home_out = open(BASE + '/build/home_template.html', 'r', encoding='utf-8').read()
+import share
+_read = lambda f: open(BASE + '/build/' + f, 'r', encoding='utf-8').read()
+_dash = _read('index_template_dashboard.html')
+# Its data is semester 2 only (build/sem2.json over what doesn't change by semester). Semester 1 goes to a file of its own, read only with ?data=sem1.
+_new = {k: v for k, v in _sem2.items() if k != 'hsElectives'}
+_old = json.load(open(BASE + '/build/thirty_data.json', 'r', encoding='utf-8'))
+_old['sequentialCourses'] = []; _old['debug'] = True   # nobody's personal courses, in either semester
+_old['changes'] = json.load(open(BASE + '/build/sem1_changes.json', 'r', encoding='utf-8'))   # what the branch reps changed that semester, saved on 28 December 2026, so debugging costs no database reads
+_js = lambda d: 'var THIRTY_DATA = ' + json.dumps(d, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/') + ';\n'
+os.makedirs(PUB + '/home', exist_ok=True)
+open(PUB + '/home/sem1.js', 'w', encoding='utf-8').write(_js(_old))
+_keep = {k: _old[k] for k in ('meta', 'branchNames', 'venueLegend', 'batchReps')}
+_keep['roster'] = {e: {k: v for k, v in s.items() if k not in ('hsElective', 'hs113Group')} for e, s in _old['roster'].items()}
+_keep['mess'] = dict(_old['mess'], menus=[m for m in _old['mess']['menus'] if m['validTo'] >= _new['calendar']['rangeStart']])
+for _e, _c in (_sem2.get('hsElectives') or {}).items(): _keep['roster'][_e]['hsElective'] = _c
+_keep['outlets'] = {k: v for k, v in json.load(open(BASE + '/build/outlets.json', 'r', encoding='utf-8')).items() if k[0] != '_'}   # menus of the places to eat
+home_data_js = _js({**_keep, **_new})
+for _ph, _val in [('/*__HOME_CSS__*/', open(BASE + '/build/home.css', 'r', encoding='utf-8').read() + deck_css),
+                  ('/*__THIRTY_DATA__*/', home_data_js), ('/*__ENGINE_JS__*/', engine_js), ('/*__HOME_JS__*/', deck_js + _read('native.js') + _read('greet.js') + _read('home.js').replace('/*__BUSES_JS__*/', _read('buses.js')).replace('/*__GAME_JS__*/', _read('game.js')).replace('/*__PHONE_JS__*/', _read('phone.js').replace('/*__WHERE__*/{}', _read('where.json')))),
+                  ('/*__SHARED_JS__*/', share.home_shared(_read('app3.js'))), ('/*__EMBED_JS__*/', share.home_embed(_read, sub_theme_css)),
+                  ('/*__ROLES__*/', share.dashboard_bit(_dash, 'var ROLES = {', '\n};')), ('/*__FAST_OVERLAY__*/', share.dashboard_bit(_dash, 'window.__overlayFast = (function(){', '\n})();')),
+                  ('/*__WORLD_JS__*/', open(BASE + '/build/icons.js', 'r', encoding='utf-8').read() + open(BASE + '/build/stars.js', 'r', encoding='utf-8').read() + open(BASE + '/build/sky.js', 'r', encoding='utf-8').read() + open(BASE + '/build/world.js', 'r', encoding='utf-8').read()),
+                  ('/*__TEAM_JSON__*/null', json.dumps({'people': _team['people'], 'data': _data_people}, ensure_ascii=False).replace('</', '<\\/')),
+                  ('/*__LIVE_OVERLAY_JS__*/', live_overlay_js)]:
+    if _ph not in home_out:
+        raise SystemExit('splice.py: the home draft is missing ' + _ph + ' — aborting')
+    home_out = home_out.replace(_ph, _val)
+if TEASER:   # no old dashboard to fall back on while the waiting page is up
+    for _a, _b in [(' <a class="more" href="__CLASSIC__">Classic dashboard</a>', ''), (' and reload, or try the <a href="__CLASSIC__">classic dashboard</a>.', ' and reload.'),
+                   ('<h2>Having trouble with this page?</h2><p>The <a href="__CLASSIC__">classic dashboard</a> is lighter and shows the same timetable with the same live changes, so you can use either one.</p>', ''),
+                   ('<a class="trouble late" href="__CLASSIC__">Page not loading? Open the classic dashboard</a>', '<a class="trouble late" href="/home-draft-1">Page not loading? Tap to try again</a>')]:
+        if home_out.count(_a) != 1: raise SystemExit('splice.py: the home draft has no single ' + _a)
+        home_out = home_out.replace(_a, _b)
+# The campus files carry their own fingerprint in the address, so a phone keeps them until they really change (firebase.json: immutable).
+for _f in ('campus', 'around'):
+    home_out = home_out.replace('/home/' + _f + '.json', '/home/' + _f + '.json?v=' + __import__('hashlib').sha1(open(PUB + '/home/' + _f + '.json', 'rb').read()).hexdigest()[:10])
+home_out = home_out.replace('__CLASSIC__', '/classic' if LAUNCH else '/').replace('__MANIFEST__', '/manifest.webmanifest' if LAUNCH else '/manifest-campus.webmanifest')
+if LAUNCH:
+    for _a, _b in [('<meta name="robots" content="noindex">\n', ''), ('<title>THIRTY@RPR — Home (draft)</title>', '<title>THIRTY@RPR</title>'), ("document.title = 'Home (draft) — THIRTY@RPR'", "document.title = 'THIRTY@RPR'"),
+                   ('<span class="draft">draft</span>', '<span class="draft" hidden></span>'), ("document.querySelector('.draft').textContent = 'Sem 1 data'", "{ var _d = document.querySelector('.draft'); _d.hidden = false; _d.textContent = 'Sem 1 data'; }"),
+                   ('A draft of the new THIRTY@RPR home page: the campus', 'Your classes at IIT Ropar: the campus')]:
+        if home_out.count(_a) != 1: raise SystemExit('splice.py: launching, but the page has no single ' + _a)
+        home_out = home_out.replace(_a, _b)
+# The page itself is fetched on every opening, so it stays small: its big parts are files of their own, with their fingerprint in the
+# address like the campus, and a phone fetches one again only when it has changed. To read the page whole again: homePage() in verify_all.js.
+_parts = ['look.css', 'data.js', 'engine.js', 'shared.js', 'embed.js', 'world.js', 'app.js']; _left = list(_parts)
+def _own_file(m):
+    if len(m[2]) < 20000: return m[0]
+    if not _left: raise SystemExit('splice.py: the home page has a big part without a file name')
+    f = _left.pop(0); code = m[2].strip('\n') + '\n'
+    if f.endswith('.css') != (m[1] == 'style'): raise SystemExit('splice.py: the parts of the home page moved: ' + f)
+    with open(PUB + '/home/' + f, 'w', encoding='utf-8') as out_: out_.write(code)
+    a = '/home/' + f + '?v=' + __import__('hashlib').sha1(code.encode('utf-8')).hexdigest()[:10]
+    return '<link rel="stylesheet" href="' + a + '">' if f.endswith('.css') else '<script src="' + a + '"></script>'
+home_out = re.sub(r'<(style|script)>(.*?)</\1>', _own_file, home_out, flags=re.S)
+if _left: raise SystemExit('splice.py: the home page has no ' + ', '.join(_left))
+for target in [PUB + '/home-draft-1.html'] + ([PUB + '/index.html'] if LAUNCH else []):   # the draft's address keeps working
+    with open(target, 'w', encoding='utf-8') as f:
+        f.write(home_out)
+    print('wrote', target, 'size:', len(home_out))
+# /download-draft-1 — the page Android phones get at the main address once LAUNCH is on. Everyone else (iPhones, computers) gets the web version there.
+# On launch: / sends Android browsers to /download, and /download sends everyone else to /. The Android app itself opens /home-draft-1, so it is never sent away.
+# Its button asks people to sign in; the file itself is in the database, behind firestore.rules. public/app/latest.json (android/release.sh) only says which version is the newest.
+ANDROID = "/Android/i.test(navigator.userAgent)"
+_app_file = PUB + '/app/latest.json' if os.path.exists(PUB + '/app/latest.json') else BASE + '/public/app/latest.json'
+_app = json.load(open(_app_file, 'r', encoding='utf-8')) if os.path.exists(_app_file) else None
+if LAUNCH and not _app:
+    if not os.environ.get('LAUNCH_TO'): raise SystemExit('splice.py: LAUNCH is on, but the Android app is not published yet (bash android/release.sh "What is new"), so Android phones would have nothing to download')
+    print('rehearsal: the Android app is not published, so the download button leads nowhere')
+_dl = _read('download_template.html')
+with open(PUB + '/download-draft-1.html', 'w', encoding='utf-8') as f: f.write(_dl.replace('__ROUTE__', '<meta name="robots" content="noindex">\n'))
+if LAUNCH:
+    with open(PUB + '/download.html', 'w', encoding='utf-8') as f: f.write(_dl.replace('__ROUTE__', "<script>if(!" + ANDROID + ") location.replace('/');</script>\n"))
+    _web = open(PUB + '/index.html', 'r', encoding='utf-8').read(); _cs = '<meta charset="UTF-8">\n'
+    if _web.count(_cs) < 1: raise SystemExit('splice.py: launching, but the page has no place for the Android switch')
+    with open(PUB + '/index.html', 'w', encoding='utf-8') as f: f.write(_web.replace(_cs, _cs + "<script>if(" + ANDROID + " && !window.ThirtyApp && !/[?&]data=/.test(location.search)) location.replace('/download');</script>\n", 1))
+print('wrote', PUB + '/download-draft-1.html', 'size:', len(_dl))
+# /app-access — the creator approves who may download the app. The team list has one home, firestore.rules.
+_team_ids = re.findall(r"'(2026[A-Z]{3}\d{4})'", re.search(r'function appTeam\(\) \{(.*?)\}', open(BASE + '/firestore.rules', encoding='utf-8').read(), re.S).group(1))
+if not _team_ids or set(_team_ids) - set(_students): raise SystemExit('splice.py: appTeam() in firestore.rules is empty or names someone who is not in the roster')
+_acc = _read('app_access_template.html').replace('/*__APP_TEAM__*/', json.dumps(_team_ids)).replace('/*__APP_PEOPLE__*/', json.dumps({e: [s['name'], s['branch']] for e, s in _students.items()}, ensure_ascii=False, separators=(',', ':')))
+with open(PUB + '/app-access.html', 'w', encoding='utf-8') as f: f.write(_acc)
+with open(PUB + '/analytics.html', 'w', encoding='utf-8') as f: f.write(_read('analytics_template.html'))   # /analytics, for the team: database.rules.json decides who reads it
+print('wrote', PUB + '/app-access.html', 'size:', len(_acc))
+# /team — what is still open and how to help, for the team. The list is build/todo.json.
+_todo = json.loads(_read('todo.json')); _ids = [x['id'] for x in _todo['items']]
+if len(set(_ids)) != len(_ids): raise SystemExit('splice.py: build/todo.json has the same id twice')
+_tp = _read('team_template.html').replace('/*__ICONS__*/', _read('icons.js')).replace('/*__TODO__*/', json.dumps(_todo, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'))
+with open(PUB + '/team.html', 'w', encoding='utf-8') as f: f.write(_tp)
+print('wrote', PUB + '/team.html', 'size:', len(_tp))
+_md = ['# Contributors', '', 'Everyone whose idea, design, data or code is in THIRTY@RPR. Written by `build/splice.py` from `build/team.json`, so add new people there.', '']
+for _p in _team['people']:
+    _md += ['## ' + _p['name'] + (' ([@%s](https://github.com/%s))' % (_p['github'], _p['github']) if _p.get('github') else ''), ''] + ['- ' + d for d in _p['did']] + ['']
+_md += ['## Timetable data', '', 'These students shared or checked their branch\'s schedule.', ''] + ['- %s (%s)' % (n, b) for n, b in _data_people] + ['']
+with open(BASE + '/CONTRIBUTORS.md', 'w', encoding='utf-8') as f:
+    f.write('\n'.join(_md))

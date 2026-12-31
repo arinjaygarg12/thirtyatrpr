@@ -4,6 +4,9 @@ public/h_*
 public/ml/
 public/ph102/
 
+# Old pages kept for the tests while the waiting page is up
+.built/
+
 # Backup archives
 backups/*.tar.gz
 *.tar.gz
@@ -20,3 +23,9 @@ Thumbs.db
 *_key*
 *secret*
 mini/
+
+# WhatsApp exports: private messages, never published
+backups/chat_*/
+
+# The timetable sheet's copies, kept on this Mac (build/sheet_watch.py)
+sheet/

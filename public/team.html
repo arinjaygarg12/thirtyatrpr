@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en" data-look="light">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- "dark" on purpose, like the other pages: it keeps Chrome's auto-dark off our colours. -->
+<meta name="color-scheme" content="dark">
+<meta name="darkreader-lock">
+<title>Team, THIRTY@RPR</title>
+<script>(function(){ var w = 'sun', h = new Date().getHours(); try { w = JSON.parse(localStorage.getItem('thirtyatrpr_look')) || w; } catch(e){} document.documentElement.setAttribute('data-look', w === 'dark' || (w === 'sun' && (h < 6 || h > 17)) ? 'dark' : 'light'); })();</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&family=Jersey+15&display=swap">
+<link rel="icon" type="image/png" sizes="64x64" href="/icons/v5/tab-64.png">
+<link rel="apple-touch-icon" href="/icons/v5/apple-touch-180.png">
+<meta name="theme-color" content="#66bdff">
+<style>
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+:root{ --deep:#1c1b3a; --ink:#1c1b3a; --soft:#4b4a6e; --card:#fff8e8; --well:#f3e4c3; --frame:#d9b877; --head:#ffd21f; --head-ink:#1c1b3a; --tray:#26264f; --tray-frame:#15142e; --g1:#6cc04a; --g2:#4d9a35; --g3:#8a5a36; --g4:#79492a; --pic:url(/app-pictures/campus-day.webp); --sky:#66bdff; color-scheme:dark;
+  --notch:polygon(0 var(--n), var(--n) var(--n), var(--n) 0, calc(100% - var(--n)) 0, calc(100% - var(--n)) var(--n), 100% var(--n), 100% calc(100% - var(--n)), calc(100% - var(--n)) calc(100% - var(--n)), calc(100% - var(--n)) 100%, var(--n) 100%, var(--n) calc(100% - var(--n)), 0 calc(100% - var(--n))); --n:5px; --pix:'Jersey 15', system-ui, sans-serif; }
+:root[data-look="dark"]{ --ink:#f3f0ff; --soft:#bdb8e4; --card:#1f1d47; --well:#322f69; --frame:#4a4596; --head:#2f2a72; --head-ink:#ffd21f; --tray:#1b1a40; --tray-frame:#0d0c22; --g1:#2c6b4a; --g2:#1f4f3c; --g3:#33253a; --g4:#2a1d31; --pic:url(/app-pictures/campus-night.webp); --sky:#17164f; }
+@media (max-width:760px){ :root{ --pic:url(/app-pictures/campus-day-small.webp); } :root[data-look="dark"]{ --pic:url(/app-pictures/campus-night-small.webp); } }
+html{ background:var(--g3); scroll-behavior:smooth; } body{ margin:0; font:500 16px/1.45 Figtree, system-ui, sans-serif; color:var(--ink); overflow-x:hidden; }
+:focus{ outline:none; } :focus-visible{ outline:3px solid #ffd21f; outline-offset:3px; }
+h1, h2, h3{ font-family:var(--pix); font-weight:400; margin:0; line-height:1; } p{ margin:0; } a{ color:inherit; } .px{ display:block; width:100%; height:100%; }
+/* the real campus, by day or by night */
+.sky{ position:relative; height:clamp(520px, 74vh, 720px); background:var(--sky) var(--pic) 50% 60%/cover; padding:max(22px, env(safe-area-inset-top)) 20px 0; text-align:center; }
+.mark{ display:inline-block; font:400 34px/1 var(--pix); color:#fff; text-decoration:none; text-shadow:0 3px 0 var(--deep), 3px 0 0 var(--deep), -2px 0 0 var(--deep), 0 -2px 0 var(--deep), 3px 3px 0 var(--deep); } .mark i{ font-style:normal; color:#ffd21f; }
+.sign{ display:block; width:max-content; max-width:100%; margin:16px auto 0; background:#d9a400; --n:6px; clip-path:var(--notch); padding-bottom:7px; } .sign > span{ display:block; background:#ffd21f; color:#1c1b3a; clip-path:var(--notch); padding:13px 26px 17px; }
+h1{ font-size:clamp(40px, 6vw, 62px); } .sign small{ display:block; font:600 16px/1.35 Figtree, system-ui, sans-serif; margin-top:7px; text-wrap:balance; }
+.ground{ position:absolute; left:0; right:0; bottom:0; height:30px; background:repeating-linear-gradient(90deg, var(--g2) 0 15px, #0000 15px 45px, var(--g2) 45px 60px) 0 100%/60px 15px repeat-x, var(--g1); }
+.earth{ position:relative; display:flow-root; padding:0 14px 60px; background:radial-gradient(var(--g4) 0 0) 0 0/0 0, conic-gradient(from 0deg at 15px 15px, #0000 270deg, var(--g4) 0) 12px 40px/150px 135px, conic-gradient(from 0deg at 15px 15px, #0000 270deg, var(--g4) 0) 87px 100px/150px 135px, var(--g3); }
+.in{ max-width:1080px; margin:0 auto; }
+/* what is open, as tiles like the home page's */
+.board{ position:relative; margin-top:-96px; display:grid; grid-template-columns:minmax(0, 480px) minmax(0, 1fr); gap:20px; align-items:start; }
+.tray{ background:var(--tray-frame); clip-path:var(--notch); padding-bottom:7px; } .tray > div{ background:linear-gradient(#ffffff1f 3px, #0000 0), var(--tray); clip-path:var(--notch); padding:16px 8px 16px; }
+.tray h2{ color:#fff; font-size:25px; padding:0 10px; } .tray h2:not(:first-child){ margin-top:20px; }
+.tiles{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:12px 0; margin-top:14px; }
+.tile{ position:relative; border:0; background:none; padding:0 2px; font:700 13px/1.15 Figtree, system-ui, sans-serif; color:#fff; cursor:pointer; text-align:center; align-self:start; }
+.tile .blk{ display:block; width:62px; height:69px; margin:0 auto 7px; background:color-mix(in srgb, var(--c) 58%, #1c1b3a); clip-path:var(--notch); } .tile .face{ display:block; width:62px; height:62px; padding:10px; clip-path:var(--notch); background:linear-gradient(#fff6 4px, #0000 0), linear-gradient(90deg, #fff3 4px, #0000 0), linear-gradient(270deg, #0002 4px, #0000 0), var(--c); transition:transform .1s; }
+.tile:hover .blk{ animation:bump .28s; } .tile:active .face, .tile[aria-pressed="true"] .face{ transform:translateY(5px); } @keyframes bump{ 40%{ transform:translateY(-6px); } }
+.tile[aria-pressed="true"]::before{ content:''; position:absolute; z-index:-1; inset:-7px 3px; background:#ffffff24; clip-path:var(--notch); } .tiles{ isolation:isolate; }
+.tile em{ position:absolute; top:-6px; left:50%; margin-left:6px; font:400 17px/1 var(--pix); color:#fff; background:#1f8a3c; padding:3px 6px 5px; --n:3px; clip-path:var(--notch); }
+/* the one that was tapped */
+.box{ background:var(--frame); clip-path:var(--notch); padding-bottom:7px; min-width:0; } .box > div{ background:var(--card); clip-path:var(--notch); height:100%; }
+.top{ display:flex; align-items:center; gap:13px; background:var(--c); padding:13px 18px 14px; color:#1c1b3a; } .top.pale{ color:#fff; } .top span{ flex:none; width:42px; height:42px; } .top h2{ font-size:34px; }
+.body{ padding:17px 18px 20px; } .say{ font-size:18px; font-weight:600; line-height:1.4; } .by{ color:var(--soft); margin-top:5px; }
+.body h3{ font-size:23px; margin-top:20px; } .body ul{ list-style:none; margin:10px 0 0; padding:0; display:grid; gap:9px; } .body li{ position:relative; padding-left:25px; } .body li::before{ content:''; position:absolute; left:2px; top:6px; width:11px; height:11px; background:var(--c); }
+.open{ margin-top:18px; background:var(--well); padding:12px 14px 13px; clip-path:var(--notch); }
+.acts{ display:flex; flex-wrap:wrap; gap:10px; margin-top:21px; } .btn{ display:inline-block; font:400 23px/1 var(--pix); text-decoration:none; color:#fff; padding:12px 19px 18px; background:linear-gradient(#0000 calc(100% - 5px), #0004 0), var(--b, #1f7a38); clip-path:var(--notch); } .btn:hover{ filter:brightness(1.08); } .btn:active{ transform:translateY(2px); } .btn.two{ --b:#3b3a78; }
+.hint{ font-size:14px; color:var(--soft); margin-top:11px; }
+/* how */
+.title{ color:#fff; font-size:38px; margin:46px 4px 16px; } .pair{ display:grid; grid-template-columns:minmax(0, 3fr) minmax(0, 2fr); gap:20px; align-items:stretch; }
+.box h2.cap{ background:var(--head); color:var(--head-ink); font-size:28px; padding:13px 18px 16px; } ol{ list-style:none; margin:0; padding:18px 18px 21px; display:grid; gap:18px; counter-reset:s; }
+ol li{ counter-increment:s; display:grid; grid-template-columns:38px minmax(0, 1fr); gap:0 13px; } ol li::before{ content:counter(s); grid-row:1/4; font:400 25px/34px var(--pix); height:38px; text-align:center; color:#fff; background:linear-gradient(#0000 calc(100% - 4px), #0004 0), #1f62b8; --n:4px; clip-path:var(--notch); }
+ol h3{ font-size:24px; padding-top:1px; } ol p{ margin-top:4px; color:var(--soft); } ol b{ color:var(--ink); font-weight:700; } ol .btn{ justify-self:start; margin-top:11px; font-size:20px; padding:10px 15px 15px; } ol code{ font:700 15px/1.3 Figtree, system-ui, sans-serif; color:var(--ink); background:var(--well); padding:1px 6px 2px; white-space:nowrap; }
+/* what is being made here */
+.ours{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:20px; } .ours .box > div{ display:grid; grid-template-columns:44px minmax(0, 1fr); gap:0 14px; padding:17px 18px 19px; } .ours span{ grid-row:1/3; width:44px; height:44px; } .ours h3{ font-size:24px; } .ours p{ color:var(--soft); margin-top:5px; }
+.foot{ margin:38px 4px 0; color:#fff; font-weight:600; display:flex; flex-wrap:wrap; gap:8px 24px; } .foot a{ padding:6px 0; }
+@media (max-width:900px){ .board, .pair, .ours{ grid-template-columns:minmax(0, 1fr); gap:16px; } .tray, .box{ width:100%; max-width:600px; margin:0 auto; } .title{ max-width:600px; margin:38px auto 14px; } .foot{ max-width:600px; margin-left:auto; margin-right:auto; } }
+@media (max-width:480px){ .sky{ height:540px; } .mark{ font-size:30px; } .sign > span{ padding:12px 20px 16px; } .earth{ padding:0 10px 46px; } .tile{ font-size:12.5px; } .tile .blk{ width:56px; height:62px; } .tile .face{ width:56px; height:56px; padding:9px; } }
+@media (prefers-reduced-motion:reduce){ html{ scroll-behavior:auto; } .tile:hover .blk{ animation:none; } }
+</style>
+</head>
+<body>
+<header class="sky">
+  <a class="mark" href="/home-draft-1" aria-label="THIRTY@RPR, open the app">THIRTY<i>@</i>RPR</a>
+  <div class="sign"><span><h1>Pick one. Make it.</h1><small>Everyone who helps is named in the app.</small></span></div>
+  <div class="ground"></div>
+</header>
+<main class="earth"><div class="in">
+  <div class="board">
+    <section class="tray"><div><h2>To build</h2><div class="tiles" id="build"></div><h2>No code needed</h2><div class="tiles" id="help"></div></div></section>
+    <section class="box" id="one" aria-live="polite"><div></div></section>
+  </div>
+  <h2 class="title">How to help</h2>
+  <div class="pair">
+    <section class="box"><div><h2 class="cap">If you're building</h2><ol>
+      <li><h3>Tell the group</h3><p>Tap a tile above, then <b>I'll take it</b>. That way two people don't make the same thing.</p></li>
+      <li><h3>Build it your way</h3><p>Any tool, any look, made-up data. It only has to work on a phone. We match the design later.</p></li>
+      <li><h3>Send it on GitHub</h3><p>Name your folder <code id="dir"></code>, with an <code>index.html</code> in it. Press <b>Fork</b>, open the <code>public</code> folder in your copy, choose <b>Add file</b>, <b>Upload files</b>, and drop your folder in. Then press <b>Contribute</b>, <b>Open pull request</b>.</p><a class="btn two" id="repo" target="_blank" rel="noopener">Open GitHub</a></li>
+      <li><h3>We put it in the app</h3><p>Stuck anywhere? Send the folder in the 30@RPR Team group and we'll take it from there.</p></li>
+    </ol></div></section>
+    <section class="box"><div><h2 class="cap">If you don't code</h2><ol>
+      <li><h3>Spot something</h3><p>A wrong room, a missing timing, a building that looks off, a screen that confused you.</p></li>
+      <li><h3>Send it in the group</h3><p>A photo or screenshot and one line is enough. Drawings and wild ideas count too.</p></li>
+      <li><h3>See it in the app</h3><p>We fix or build it, and write down that it was yours.</p><a class="btn two" href="/home-draft-1#team">See who did what</a></li>
+    </ol></div></section>
+  </div>
+  <h2 class="title">Analytics</h2>
+  <section class="box"><div><p>How many people open THIRTY@RPR each day. Only the team can see it.</p><a class="btn two" href="/analytics">Open analytics</a></div></section>
+  <h2 class="title">Already being made</h2>
+  <div class="ours" id="ours"></div>
+  <p class="foot"><a id="guide" target="_blank" rel="noopener">Changing something that exists? Read the code guide</a></p>
+</div></main>
+<script>/* Pixel icons for /home-draft-1, 12 by 12, drawn for this site. One letter is one pixel; a dot is empty. */
+var ICONS = (function(){
+var P = { k: '#1c1b3a', w: '#ffffff', c: '#ffe9bd', y: '#ffd21f', r: '#ee3d2d', g: '#35b44a', G: '#1f8a3c', b: '#2f86e0', l: '#9fdcff', o: '#ff9226', p: '#ff6fae', n: '#8a5230', s: '#c9d0e4', t: '#e2a06f' };
+var A = {
+alert:     ['.....yy.....','.....yy.....','....yyyy....','....ykky....','...yykkyy...','...yykkyy...','..yyykkyyy..','..yyykkyyy..','.yyyyyyyyyy.','.yyyykkyyyy.','yyyyykkyyyyy','yyyyyyyyyyyy'],
+timetable: ['.kk.....kk..','.kk.....kk..','kkkkkkkkkkkk','krrrrrrrrrrk','krrrrrrrrrrk','kwwwwwwwwwwk','kwbbwyywggwk','kwbbwyywggwk','kwwwwwwwwwwk','kwppwbbwoowk','kwppwbbwoowk','kkkkkkkkkkkk'],
+map:       ['....kkkk....','...krrrrk...','..krrwwrrk..','..krrwwrrk..','..krrrrrrk..','...krrrrk...','kkkkkrrkkkkk','kggcckkccllk','kggcccccgllk','kgGGccccgllk','kGGGgccggglk','kkkkkkkkkkkk'],
+attendance:['............','..........kk','.........kgk','kkkkkkkkkgkk','kwwwwwwkggk.','kwwwwwkggkk.','kkgkwkggkwk.','kggkkggkwwk.','kwkggggkwwk.','kwwkggkwwwk.','kwwwkkwwwwk.','kkkkkkkkkkk.'],
+mess:      ['...s..s.....','..s..s..s...','...s..s..s..','..s..s..s...','............','kkkkkkkkkkkk','kroyrryorryk','.kkkkkkkkkk.','.kwwwwwwwsk.','..kwwwwwsk..','...kwwwsk...','....kkkk....'],
+exams:     ['.kkkkkkkkk..','.kwwwwwwwkk.','.kwrrrrwwwk.','.kwwwwwwwwk.','.kwkkkwwkkkk','.kwwwwwkyyok','.kwkkkkyyokk','.kwwwkyyokk.','.kwkkcyokwk.','.kwwwkckwwk.','.kwwwkkwwwk.','.kkkkkkkkkk.'],
+squads:    ['..kk....kk..','.knnk..kkkk.','.kttk..kttk.','.kttk..kttk.','.kkkk..kkkk.','kyyyykkbbbbk','kyyyykkbbbbk','ktyytkktbbtk','.kyyk..kbbk.','.kkkk..kkkk.','.kbbk..knnk.','.kkkk..kkkk.'],
+buses:     ['............','.kkkkkkkkkk.','kyyyyyyyyyyk','kllkllkllklk','kllkllkllklk','kyyyyyyyyklk','kyyyyyyyyyyk','krrrrrrrrrrk','kykkkyykkkyk','kkkskkkkskkk','..kkk..kkk..','............'],
+rooms:     ['..kkkkkkkkk.','..knnnnnnnk.','..knooooonk.','..knooooonk.','..knooooonk.','..knooooonk.','..knoooyonk.','..knoooyonk.','..knooooonk.','..knooooonk.','..knooooonk.','.kkkkkkkkkkk'],
+findtime:  ['...kkkkkk...','.kkwwwwwwkk.','.kwwwkkwwwk.','kwwwwkkwwwwk','kwwwwkkwwwwk','kwwwwkkwwwwk','kwwwwkrrrwwk','kwwwwwwwwwwk','kwwwwwwwwwwk','.kwwwwwwwwk.','.kkwwwwwwkk.','...kkkkkk...'],
+spectate:  ['............','kkkk....kkkk','kyyk....kyyk','kyykkkkkkyyk','kyyyykkyyyyk','kkkkkkkkkkkk','kllwkyykllwk','kllllkkllllk','kllllkkllllk','kbllk..kbllk','.kkkk..kkkk.','............'],
+news: ['..........kk','........kkrk','......kkrrrk','.kkkkkrrrrrk','kwwkrrrrrrrk','kwwkrrrrrrrk','kwwkrrrrrrrk','.kkkkkrrrrrk','..kok.kkrrrk','..kook..kkrk','...kok....kk','....k.......'],
+resources: ['............','.kkkkk......','kooooook....','kookkkkkkkk.','kokwwwwwwwk.','kokwbbbbwwk.','kkyyyyyyyyyk','kyyyyyyyyyyk','kyyyyyyyyyyk','kyyyyyyyyyyk','kyyyyyyyyyyk','.kkkkkkkkkk.'],
+courses:   ['............','kkkkkk.kkkkk','kwwwwwkwwwwk','kwbbbwkwrrwk','kwwwwwkwwwwk','kwbbbwkwrrwk','kwwwwwkwwwwk','kwbbwwkwrrwk','kwwwwwkwwwwk','kkkkkwkwkkkk','....kkkkk...','.....kkk....'],
+settings:  ['....kkkk....','.kk.kssk.kk.','kssksssskssk','.kssssssssk.','..ksskkssk..','kkssk..ksskk','kkssk..ksskk','..ksskkssk..','.kssssssssk.','kssksssskssk','.kk.kssk.kk.','....kkkk....'],
+br:        ['.kkk....kkk.','krrrk..kyyyk','krwrk..kywyk','krrrk..kyyyk','.krk....kyk.','..krk..kyk..','...krkkyk...','....kssk....','...kskksk...','..ksk..ksk..','.ksk....ksk.','.kk......kk.'],
+team:      ['kkkkkkkkkkkk','kyyyyyyyyyyk','kkkyyyyyykkk','kykyywwyykyk','kykyywyyykyk','.kkyyyyyykk.','..kkyyyykk..','....kyok....','....kyok....','...kkkkkk...','..knnnnnnk..','..kkkkkkkk..'],
+find:      ['...kkkkk....','..klllllk...','.klwwlllk...','.klwllllk...','.kllllllk...','.kllllllk...','..kllllk....','...kkkkok...','.......kok..','........kok.','.........kok','..........kk'],
+sun:       ['.....yy.....','.y...yy...y.','..y......y..','....yyyy....','...ywwyyy...','yy.ywyyyy.yy','yy.yyyyyy.yy','...yyyyoo...','....yyoo....','..y......y..','.y...yy...y.','.....yy.....'],
+moon:      ['....www.....','..wwww......','.wwww.......','.www........','wwww........','wwww........','wwww........','wwwww.....w.','.wwwwww.www.','.wwwwwwwwws.','..wwwwwwws..','....wwwss...']
+};
+return function(id){
+  var s = ''; A[id].forEach(function(row, y){ for(var x = 0; x < 12; ){ var c = row[x], e = x + 1; while(row[e] === c && e < 12) e++; if(P[c]) s += '<path fill="' + P[c] + '" d="M' + x + ' ' + y + 'h' + (e - x) + 'v1h-' + (e - x) + 'z"/>'; x = e; } });
+  return '<svg class="px" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">' + s + '</svg>';
+};
+})();
+</script>
+<script>
+(function(){
+'use strict';
+var T = {"note":"What the /team page shows. Read by build/splice.py. When somebody takes one, put their name in \"taken\"; when it is in the app, take it out.","repo":"https://github.com/yatharth1011/thirtyatrpr","items":[{"id":"marketplace","name":"Marketplace","icon":"shop","c":"#ff9226","kind":"build","say":"Buy and sell on campus: seniors' notes, lab coats, cycles, drafters.","by":"Aavik","taken":"","first":["A list of things, each with a photo and a price","A form to put something up","A button to call the seller"]},{"id":"lost-and-found","name":"Lost and found","icon":"key","c":"#2f86e0","kind":"build","say":"Lost your ID card or found someone's bottle? Post it here.","by":"Arinjay Garg","taken":"","first":["Two lists: lost, and found","What it is, where, when, and a photo","Mark it as returned"]},{"id":"events","name":"Events","icon":"ticket","c":"#ee3d2d","kind":"build","say":"Every fest, talk and match in one place, so clubs can pick a free day.","by":"Varad","taken":"","first":["A calendar of what's coming","Time, place, and who's organising","A form for clubs to add theirs"]},{"id":"cab-sharing","name":"Cab sharing","icon":"cab","c":"#ffc21a","kind":"build","say":"Going home the same day? Split the cab. Trains and flights too.","by":"Varad","taken":"","first":["Where to, which day, what time","Others going the same way","Seats left, and a button to call"]},{"id":"food-outlets","name":"Food outlets","icon":"mess","c":"#35b44a","kind":"build","say":"Which outlets are open right now, before you walk there.","by":"Arinjay Garg and Varad","taken":"","first":["All outlets, the open ones first","When each one closes today","A way to say one shut early"]},{"id":"whats-new","name":"What's new","icon":"news","c":"#8a4fd8","kind":"build","say":"A short list of what changed in the app, so nobody misses it.","by":"Abhishek Yadav","taken":"","first":["The newest changes on top","One picture and one line each","Seen once, then out of the way"]},{"id":"racing-game","name":"Racing game","icon":"flag","c":"#14a098","kind":"build","say":"Race your friends around the campus map, past the real buildings.","by":"Piyush","taken":"","first":["One car you can drive on the campus roads","One lap, with a timer","Your best time saved"]},{"id":"marks","name":"Marks","icon":"chart","c":"#ff6fae","kind":"build","say":"Your quiz, mid-sem and end-sem marks in one place.","by":"Prathmesh Jamdade","taken":"","first":["Add a mark, and what it was out of","Your total in each course so far","Saved only for you"],"open":"Aryan Patel's question is still open: how could we compare with the batch when anyone can type in fake marks?"},{"id":"social-media","name":"Social media","icon":"camera","c":"#d63fa8","kind":"help","say":"Reels and posts for the reveal. Abhishek has made the first cuts.","by":"","taken":"","first":["Record the Android app, not the browser","Show one thing people need","Keep it under 20 seconds"]},{"id":"outlet-menus","name":"Outlet menus","icon":"findtime","c":"#4b67e8","kind":"help","say":"What each outlet sells, for how much, and when it's open.","by":"","taken":"","link":{"label":"Add it on GitHub","href":"https://github.com/yatharth1011/thirtyatrpr/upload/main/sources/menus"},"first":["A photo of the menu where every price can be read","Opening and closing time, and the day it stays shut","Whether that outlet is still open"]},{"id":"lab-material","name":"Lab material","icon":"flask","c":"#1f8a3c","kind":"help","say":"Lab reports, workshop manuals and Semester 1 notes for everyone.","by":"Devansh","taken":"","first":["Put the files on Google Drive","Let anyone with the link open them","Say which course each is for"]},{"id":"try-it-out","name":"Try it out","icon":"bug","c":"#c9502c","kind":"help","say":"Open every screen and tell us what's wrong, slow or confusing.","by":"","taken":"","link":{"label":"Open the app","href":"/home-draft-1"},"first":["Check your own timetable first","Walk to a building you know","Send a screenshot and a line"]}],"ours":[{"icon":"map","name":"People on the campus map","say":"See your squad on the map. You choose who can see you."},{"icon":"exams","name":"Class notes on every device","say":"Your notes follow your account, as attendance now does."},{"icon":"settings","name":"Opening it to everyone","say":"The last checks before the whole batch gets it."}]}, $ = function(id){ return document.getElementById(id); }, esc = function(s){ return String(s).replace(/[&<>"]/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+// 12 by 12, one letter a pixel, like the ones in icons.js
+var MORE = {
+shop:  ['............','kkkkkkkkkkkk','krrwwrrwwrrk','krrwwrrwwrrk','krrwwrrwwrrk','.kkkkkkkkkk.','.kcccccccck.','.kclllcnnck.','.kclllcnnck.','.kclllcnyck.','.kcccccnnck.','.kkkkkkkkkk.'],
+key:   ['..kkkk......','.kyyyyk.....','kyywwyyk....','kywkkwyk....','kywkkwyk....','kyywwyykkkkk','.kyyyyyyyyyk','..kkkkkkyoyk','.......kykyk','.......kykyk','........k.k.','............'],
+ticket:['............','kkkkkkkkkkkk','kyyyyyyykyyk','kyrryrryyyyk','kkyyyyyykykk','.kyrrrrryyk.','.kyyyyyykyk.','kkyrrrryyykk','kyyyyyyykyyk','kyyyyyyyyyyk','kkkkkkkkkkkk','............'],
+cab:   ['............','...kkkkk....','..kllkllk...','.kllyklllk..','kyyyyyyyyykk','kwyykwkwkyyk','kyyywkwkwyrk','kyyyyyyyyyyk','kkkkkkkkkkkk','.kssk..kssk.','..kk....kk..','............'],
+flag:  ['.kk.........','.knkkkkkkk..','.knrrrrrrrk.','.knrrwwrrk..','.knrrwwrk...','.knrrrrrrk..','.knrrrrrrrk.','.knkkkkkkk..','.knk........','.knk........','kkkkk.......','kgggk.......'],
+chart: ['............','........kkk.','........kgk.','........kgk.','....kkk.kgk.','....kyk.kgk.','....kyk.kgk.','kkk.kyk.kgk.','kbk.kyk.kgk.','kbk.kyk.kgk.','kbk.kyk.kgk.','kkkkkkkkkkkk'],
+camera:['............','...kkkk.....','..kssssk....','kkkkkkkkkkkk','kwwwwwwwwryk','kwwwkkkkwwwk','kbbkllllkbbk','kbbklwllkbbk','kbbkllllkbbk','kwwwkkkkwwwk','kkkkkkkkkkkk','............'],
+flask: ['...kkkkkk...','....kwwk....','....kwwk....','....kwwk....','...kwwwwk...','...kwwwwk...','..kggggggk..','..kgwggggk..','.kggggwgggk.','.kgwggggggk.','.kkkkkkkkkk.','............'],
+bug:   ['..k......k..','...k.kk.k...','....kkkk....','.k.krrrrk.k.','..krrkkrrk..','..krkrrkrk..','kkkrrkkrrkkk','..krkrrkrk..','..krrkkrrk..','.k.krrrrk.k.','k...kkkk...k','............']
+}, P = { k: '#1c1b3a', w: '#ffffff', c: '#ffe9bd', y: '#ffd21f', r: '#ee3d2d', g: '#35b44a', b: '#2f86e0', l: '#9fdcff', o: '#ff9226', n: '#8a5230', s: '#c9d0e4' };
+function icon(id){ if(!MORE[id]) return ICONS(id); return '<svg class="px" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">' + MORE[id].map(function(r, y){ return r.split('').map(function(c, x){ return P[c] ? '<path fill="' + P[c] + '" d="M' + x + ' ' + y + 'h1.02v1.02h-1.02z"/>' : ''; }).join(''); }).join('') + '</svg>'; }
+// dark words on light colours, white on dark ones
+function pale(c){ var n = parseInt(c.slice(1), 16), f = function(v){ v /= 255; return v < .04 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255) < .2; }
+function find(id){ return T.items.filter(function(x){ return x.id === id; })[0]; }
+function show(x){
+  document.querySelectorAll('.tile').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.id === x.id); });
+  var one = $('one').firstElementChild, msg = x.kind === 'build' ? 'I\'ll build ' + x.name + ' for THIRTY@RPR.' : 'I\'ll help with ' + x.name + ' for THIRTY@RPR.'; one.style.setProperty('--c', x.c);
+  one.innerHTML = '<div class="top' + (pale(x.c) ? ' pale' : '') + '"><span>' + icon(x.icon) + '</span><h2>' + esc(x.name) + '</h2></div><div class="body"><p class="say">' + esc(x.say) + '</p>' + (x.by ? '<p class="by">Idea by ' + esc(x.by) + '</p>' : '') +
+    '<h3>' + (x.kind === 'build' ? 'Enough for a first version' : 'What helps most') + '</h3><ul>' + x.first.map(function(l){ return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>' + (x.open ? '<p class="open">' + esc(x.open) + '</p>' : '') +
+    '<div class="acts"><a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(msg) + '">' + (x.taken ? 'I\'ll join in' : 'I\'ll take it') + '</a>' + (x.link ? '<a class="btn two" href="' + esc(x.link.href) + '">' + esc(x.link.label) + '</a>' : '') + '</div><p class="hint">' + (x.taken ? esc(x.taken) + ' is on it. ' : '') + 'Opens WhatsApp with the message written. Send it to the 30@RPR Team group.</p></div>';
+  $('dir').textContent = (x.kind === 'build' ? x.id : T.items[0].id) + '-draft-1';
+}
+['build', 'help'].forEach(function(k){ $(k).innerHTML = T.items.filter(function(x){ return x.kind === k; }).map(function(x){ return '<button class="tile" type="button" data-id="' + x.id + '" style="--c:' + x.c + '"><span class="blk"><span class="face">' + icon(x.icon) + '</span></span>' + esc(x.name) + (x.taken ? '<em>Taken</em>' : '') + '</button>'; }).join(''); });
+$('ours').innerHTML = T.ours.map(function(x){ return '<section class="box"><div><span>' + icon(x.icon) + '</span><h3>' + esc(x.name) + '</h3><p>' + esc(x.say) + '</p></div></section>'; }).join('');
+$('repo').href = T.repo; $('guide').href = T.repo + '/blob/main/CONTRIBUTING.md';
+function fromHash(){ show(find(location.hash.slice(1)) || T.items[0]); }
+fromHash(); addEventListener('hashchange', fromHash);
+document.addEventListener('click', function(e){
+  var b = e.target.closest('.tile'); if(!b) return; show(find(b.dataset.id)); history.replaceState(null, '', '#' + b.dataset.id);
+  var r = $('one').getBoundingClientRect(); if(r.top > innerHeight - 220) $('one').scrollIntoView({ block: 'center' });   // on a phone the answer is under the tiles
+});
+document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--sky').trim();
+})();
+</script>
+</body>
+</html>

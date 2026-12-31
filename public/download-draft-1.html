@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en" data-look="light">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- "dark" on purpose, like the other pages: it keeps Chrome's auto-dark off our colours. -->
+<meta name="color-scheme" content="dark">
+<meta name="darkreader-lock">
+<title>THIRTY@RPR for Android</title>
+<meta name="description" content="Your classes, mess and exams on the real IIT Ropar campus.">
+<script>(function(){ var w = 'sun', h = new Date().getHours(); try { w = JSON.parse(localStorage.getItem('thirtyatrpr_look')) || w; } catch(e){} document.documentElement.setAttribute('data-look', w === 'dark' || (w === 'sun' && (h < 6 || h > 17)) ? 'dark' : 'light'); })();</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&family=Jersey+15&display=swap">
+<link rel="icon" type="image/png" sizes="64x64" href="/icons/v5/tab-64.png">
+<link rel="apple-touch-icon" href="/icons/v5/apple-touch-180.png">
+<meta name="theme-color" content="#33a0ff">
+<meta property="og:title" content="THIRTY@RPR for Android">
+<meta property="og:description" content="Your classes, mess and exams on the real IIT Ropar campus.">
+<meta property="og:image" content="https://thirtyatrpr.web.app/icons/v5/icon-512.png">
+<style>
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+[hidden]{ display:none !important; }
+:root{ --deep:#1c1b3a; --ink:#1c1b3a; --soft:#4b4a6e; --card:#fff8e8; --well:#f3e4c3; --frame:#d9b877; --head:#ffd21f; --head-ink:#1c1b3a; --sky1:#33a0ff; --sky2:#b8edff; --on-sky:#1c1b3a; --cloud:#fff; --g1:#6cc04a; --g2:#4d9a35; --g3:#8a5a36; --bar:#26264f; --case:#1c1b3a; color-scheme:dark;
+  --notch:polygon(0 var(--n), var(--n) var(--n), var(--n) 0, calc(100% - var(--n)) 0, calc(100% - var(--n)) var(--n), 100% var(--n), 100% calc(100% - var(--n)), calc(100% - var(--n)) calc(100% - var(--n)), calc(100% - var(--n)) 100%, var(--n) 100%, var(--n) calc(100% - var(--n)), 0 calc(100% - var(--n))); --n:5px; --pix:'Jersey 15', system-ui, sans-serif; }
+:root[data-look="dark"]{ --ink:#f3f0ff; --soft:#bdb8e4; --card:#1f1d47; --well:#322f69; --frame:#7a5cf0; --head:#2f2a72; --head-ink:#ffd21f; --sky1:#0b0d2c; --sky2:#3a2f78; --on-sky:#f3f0ff; --cloud:#5a50a0; --g1:#2c6b4a; --g2:#1f4f3c; --g3:#3a2a3f; --bar:#12112e; --case:#4a4596; }
+html{ background:var(--g3); } body{ margin:0; font:500 16px/1.45 Figtree, system-ui, sans-serif; color:var(--ink); padding-bottom:calc(112px + env(safe-area-inset-bottom)); overflow-x:hidden; } body:has(.ask:not([hidden])){ padding-bottom:calc(218px + env(safe-area-inset-bottom)); }
+:focus{ outline:none; } :focus-visible{ outline:3px solid #ffd21f; outline-offset:3px; }
+h1, h2, h3{ font-family:var(--pix); font-weight:400; margin:0; line-height:1; }
+.sky{ position:relative; background:linear-gradient(var(--sky1), var(--sky2)); padding:max(22px, env(safe-area-inset-top)) 0 0; overflow:hidden; }
+.mark{ position:relative; text-align:center; font-size:46px; color:#fff; text-shadow:0 4px 0 var(--deep), 4px 0 0 var(--deep), -2px 0 0 var(--deep), 0 -2px 0 var(--deep), 4px 4px 0 var(--deep); } .mark i{ font-style:normal; color:#ffd21f; }
+.say{ position:relative; text-align:center; margin:16px auto 0; padding:0 22px; max-width:560px; font-weight:600; font-size:17px; text-wrap:balance; color:var(--on-sky); }
+/* clouds, in blocks */
+.cloud{ position:absolute; width:96px; height:48px; background:var(--cloud); opacity:.9; clip-path:polygon(0 100%, 0 66.6%, 16.6% 66.6%, 16.6% 33.3%, 33.3% 33.3%, 33.3% 0, 66.6% 0, 66.6% 33.3%, 83.3% 33.3%, 83.3% 66.6%, 100% 66.6%, 100% 100%); animation:drift 60s linear infinite alternate; }
+.cloud.a{ left:-22px; top:80px; } .cloud.b{ right:-14px; top:34px; animation-duration:80s; animation-direction:alternate-reverse; } @keyframes drift{ from{ transform:translateX(-14px); } to{ transform:translateX(60px); } }
+/* the app's own screens, swiped sideways, standing on the grass */
+.strip{ position:relative; display:flex; gap:22px; margin:0; padding:22px calc(50vw - min(31vw, 135px)) 0; list-style:none; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; overscroll-behavior-x:contain; } .strip::-webkit-scrollbar{ display:none; }
+.strip li{ flex:none; width:min(62vw, 270px); scroll-snap-align:center; }
+.phone{ background:var(--case); padding:8px; --n:8px; clip-path:var(--notch); } .phone img{ display:block; width:100%; height:auto; aspect-ratio:9/20; --n:5px; clip-path:var(--notch); background:var(--well); }
+.phone img.n{ display:none; } [data-look="dark"] .phone.two img.d{ display:none; } [data-look="dark"] .phone.two img.n{ display:block; }
+.strip li{ animation:rise .7s cubic-bezier(.2,.8,.2,1) both; } .strip li:nth-child(2){ animation-delay:.08s; } .strip li:nth-child(3){ animation-delay:.16s; } .strip li:nth-child(4){ animation-delay:.24s; } @keyframes rise{ from{ opacity:0; transform:translateY(40px); } }
+.ground{ height:30px; background:repeating-linear-gradient(90deg, var(--g2) 0 15px, #0000 15px 45px, var(--g2) 45px 60px) 0 100%/60px 15px repeat-x, var(--g1); }
+/* under it: earth, and what each screen is */
+.earth{ background:var(--g3); padding:24px 16px 34px; }
+.what{ max-width:560px; margin:0 auto 26px; color:#fff; text-align:center; min-height:62px; } .what h2{ font-size:31px; } .what p{ margin:6px 0 0; font-weight:600; text-wrap:balance; }
+.box{ max-width:560px; margin:0 auto; background:var(--frame); clip-path:var(--notch); padding-bottom:7px; } .box > div{ background:var(--card); clip-path:var(--notch); }
+.box h2{ background:var(--head); color:var(--head-ink); font-size:28px; padding:13px 18px 16px; } ol{ list-style:none; margin:0; padding:16px 18px 20px; display:grid; gap:15px; counter-reset:s; }
+ol li{ counter-increment:s; display:grid; grid-template-columns:38px 1fr; gap:13px; align-items:start; } ol li::before{ content:counter(s); font:400 25px/34px var(--pix); height:38px; text-align:center; color:#fff; background:linear-gradient(#0000 calc(100% - 4px), #0004 0), #1f62b8; --n:4px; clip-path:var(--notch); }
+ol h3{ font-size:23px; padding-top:1px; } ol p{ margin:4px 0 0; color:var(--soft); }
+/* the phone's own words, and what to do about each */
+.warn{ margin-top:22px; } .why, .stop{ margin:0; padding:16px 18px 0; } .stop{ margin-top:18px; padding:13px 18px 18px; background:var(--well); } dl{ margin:0; padding:16px 18px 0; display:grid; gap:16px; } dt{ font:400 23px/1.05 var(--pix); } dd{ margin:4px 0 0; color:var(--soft); } dd b{ color:var(--ink); font-weight:700; }
+/* always within reach */
+.bar{ position:fixed; left:0; right:0; bottom:0; z-index:2; padding:13px 16px calc(12px + env(safe-area-inset-bottom)); background:var(--bar); text-align:center; color:#fff; } .bar::before{ content:''; position:absolute; left:0; right:0; top:-5px; height:5px; background:linear-gradient(90deg, var(--bar) 50%, #0000 0) 0 0/20px 5px; }
+.get{ display:flex; width:100%; max-width:560px; margin:0 auto; align-items:center; justify-content:center; gap:12px; border:0; cursor:pointer; text-decoration:none; font:400 30px/1 var(--pix); color:var(--deep); background:#ffd21f; box-shadow:inset 0 -6px #0003; padding:13px 18px 19px; clip-path:var(--notch); } .get:hover{ filter:brightness(1.07); } .get:active{ transform:translateY(3px); } .get svg{ width:24px; height:24px; flex:none; } .get:focus-visible{ outline-offset:-6px; outline-color:var(--deep); }
+.bar p{ margin:8px auto 0; max-width:560px; font-size:14px; font-weight:600; color:#d5d2f2; text-wrap:balance; } .bar p button{ font:inherit; color:#ffd21f; background:none; border:0; padding:4px 6px; margin:-4px 0; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+.get:disabled{ filter:saturate(.35) brightness(.82); cursor:default; transform:none; } .get .g{ display:none; } .get[data-do="in"]{ background-color:#fff8e8; } .get .g{ width:30px; height:30px; } .get[data-do="in"] .g{ display:block; } .get[data-do="in"] .d, .get:not([data-do="in"]):not([data-do="get"]) .d{ display:none; }
+.ask{ max-width:560px; margin:0 auto 10px; text-align:left; } .ask label{ display:block; font-size:14px; font-weight:600; margin:0 2px 6px; } .ask input{ width:100%; font:600 16px/1.3 Figtree, system-ui, sans-serif; color:var(--ink); background:var(--card); border:0; padding:12px 14px; clip-path:var(--notch); } .ask input::placeholder{ color:var(--soft); }
+@media (min-width:900px){
+  .mark{ font-size:68px; } .say{ font-size:20px; } .strip{ justify-content:center; padding:36px 24px 0; gap:26px; overflow:visible; } .strip li{ width:min(21vw, 250px); }
+  .what{ display:none; } .strip h2, .strip p{ display:block; } body{ padding-bottom:150px; } .cloud{ scale:1.6; } .cloud.a{ left:7%; top:150px; } .cloud.b{ right:16%; top:110px; }
+}
+@media (prefers-reduced-motion:reduce){ *{ animation:none !important; scroll-behavior:auto !important; } }
+.scan{ margin-bottom:22px; } .code{ display:flex; gap:20px; align-items:center; padding:18px; } .code svg{ flex:none; width:168px; height:168px; } .code p{ margin:0; font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+<div class="sky">
+  <span class="cloud a" aria-hidden="true"></span><span class="cloud b" aria-hidden="true"></span>
+  <h1 class="mark">THIRTY<i>@</i>RPR</h1>
+  <p class="say">Your classes, mess and exams on the real campus.</p>
+  <ul class="strip" id="strip" tabindex="0" aria-label="Pictures of the app">
+    <li data-t="Your day" data-p="Where to be now, and where next."><div class="phone two"><img class="d" src="/app-pictures/day.webp" width="540" height="1200" alt="The home screen in the morning: the class going on now, over the campus"><img class="n" src="/app-pictures/night.webp" width="540" height="1200" alt="The home screen at night, with dinner on the campus"></div></li>
+    <li data-t="Timetable" data-p="With a reminder before every class."><div class="phone"><img src="/app-pictures/timetable.webp" width="540" height="1200" alt="A day's timetable with a picture of each building"></div></li>
+    <li data-t="Campus map" data-p="Tap a building to see the way there."><div class="phone"><img src="/app-pictures/map.webp" width="540" height="1200" alt="The whole campus with the names of its buildings"></div></li>
+    <li data-t="Day and night" data-p="It follows the real sun and weather."><div class="phone two"><img class="d" src="/app-pictures/night.webp" width="540" height="1200" alt="The home screen at night, with dinner on the campus"><img class="n" src="/app-pictures/day.webp" width="540" height="1200" alt="The home screen in the morning: the class going on now, over the campus"></div></li>
+  </ul>
+  <div class="ground" aria-hidden="true"></div>
+</div>
+<div class="earth">
+  <div class="what" id="what" aria-live="polite"><h2>Your day</h2><p>Where to be now, and where next.</p></div>
+  <section class="box scan" id="scan" hidden><div><h2>On your phone</h2><div class="code"><svg viewBox="0 0 39 39" shape-rendering="crispEdges" role="img" aria-label="Code that opens this page on a phone"><path fill="#fff" d="M0 0h39v39H0z"/><path fill="#000" d="M3 3h7v1h-7zM11 3h1v1h-1zM13 3h3v1h-3zM17 3h1v1h-1zM21 3h1v1h-1zM29 3h7v1h-7zM3 4h1v1h-1zM9 4h1v1h-1zM11 4h5v1h-5zM20 4h1v1h-1zM22 4h1v1h-1zM24 4h2v1h-2zM27 4h1v1h-1zM29 4h1v1h-1zM35 4h1v1h-1zM3 5h1v1h-1zM5 5h3v1h-3zM9 5h1v1h-1zM11 5h5v1h-5zM18 5h1v1h-1zM20 5h2v1h-2zM23 5h1v1h-1zM25 5h1v1h-1zM29 5h1v1h-1zM31 5h3v1h-3zM35 5h1v1h-1zM3 6h1v1h-1zM5 6h3v1h-3zM9 6h1v1h-1zM12 6h1v1h-1zM27 6h1v1h-1zM29 6h1v1h-1zM31 6h3v1h-3zM35 6h1v1h-1zM3 7h1v1h-1zM5 7h3v1h-3zM9 7h1v1h-1zM11 7h2v1h-2zM14 7h5v1h-5zM20 7h2v1h-2zM23 7h1v1h-1zM26 7h2v1h-2zM29 7h1v1h-1zM31 7h3v1h-3zM35 7h1v1h-1zM3 8h1v1h-1zM9 8h1v1h-1zM12 8h2v1h-2zM15 8h3v1h-3zM20 8h1v1h-1zM23 8h1v1h-1zM25 8h2v1h-2zM29 8h1v1h-1zM35 8h1v1h-1zM3 9h7v1h-7zM11 9h1v1h-1zM13 9h1v1h-1zM15 9h1v1h-1zM17 9h1v1h-1zM19 9h1v1h-1zM21 9h1v1h-1zM23 9h1v1h-1zM25 9h1v1h-1zM27 9h1v1h-1zM29 9h7v1h-7zM12 10h1v1h-1zM15 10h2v1h-2zM22 10h2v1h-2zM25 10h1v1h-1zM27 10h1v1h-1zM3 11h1v1h-1zM6 11h6v1h-6zM14 11h1v1h-1zM17 11h4v1h-4zM22 11h2v1h-2zM28 11h1v1h-1zM31 11h1v1h-1zM33 11h3v1h-3zM3 12h3v1h-3zM8 12h1v1h-1zM10 12h2v1h-2zM15 12h1v1h-1zM18 12h1v1h-1zM21 12h2v1h-2zM25 12h2v1h-2zM31 12h3v1h-3zM3 13h3v1h-3zM7 13h3v1h-3zM11 13h1v1h-1zM13 13h1v1h-1zM17 13h5v1h-5zM23 13h2v1h-2zM26 13h2v1h-2zM29 13h1v1h-1zM31 13h5v1h-5zM4 14h3v1h-3zM11 14h2v1h-2zM15 14h1v1h-1zM17 14h2v1h-2zM20 14h1v1h-1zM22 14h2v1h-2zM27 14h1v1h-1zM29 14h2v1h-2zM33 14h1v1h-1zM3 15h2v1h-2zM6 15h2v1h-2zM9 15h1v1h-1zM11 15h3v1h-3zM15 15h3v1h-3zM19 15h3v1h-3zM23 15h4v1h-4zM29 15h1v1h-1zM4 16h4v1h-4zM10 16h1v1h-1zM13 16h3v1h-3zM19 16h1v1h-1zM22 16h1v1h-1zM25 16h4v1h-4zM30 16h1v1h-1zM32 16h1v1h-1zM3 17h2v1h-2zM8 17h3v1h-3zM12 17h1v1h-1zM15 17h3v1h-3zM19 17h3v1h-3zM24 17h2v1h-2zM29 17h4v1h-4zM5 18h2v1h-2zM10 18h1v1h-1zM12 18h2v1h-2zM15 18h1v1h-1zM17 18h2v1h-2zM21 18h2v1h-2zM28 18h1v1h-1zM30 18h4v1h-4zM35 18h1v1h-1zM3 19h1v1h-1zM5 19h1v1h-1zM7 19h1v1h-1zM9 19h1v1h-1zM11 19h3v1h-3zM15 19h1v1h-1zM17 19h1v1h-1zM21 19h3v1h-3zM25 19h1v1h-1zM28 19h5v1h-5zM3 20h3v1h-3zM10 20h1v1h-1zM12 20h2v1h-2zM16 20h1v1h-1zM18 20h2v1h-2zM21 20h2v1h-2zM24 20h1v1h-1zM28 20h2v1h-2zM31 20h1v1h-1zM33 20h1v1h-1zM35 20h1v1h-1zM3 21h1v1h-1zM7 21h3v1h-3zM13 21h7v1h-7zM22 21h2v1h-2zM26 21h1v1h-1zM28 21h3v1h-3zM32 21h2v1h-2zM35 21h1v1h-1zM6 22h1v1h-1zM11 22h1v1h-1zM13 22h2v1h-2zM17 22h1v1h-1zM20 22h2v1h-2zM23 22h2v1h-2zM27 22h1v1h-1zM29 22h1v1h-1zM31 22h4v1h-4zM3 23h1v1h-1zM5 23h3v1h-3zM9 23h3v1h-3zM13 23h1v1h-1zM18 23h1v1h-1zM22 23h3v1h-3zM26 23h2v1h-2zM30 23h1v1h-1zM32 23h1v1h-1zM35 23h1v1h-1zM3 24h1v1h-1zM5 24h2v1h-2zM8 24h1v1h-1zM10 24h4v1h-4zM16 24h1v1h-1zM19 24h3v1h-3zM23 24h1v1h-1zM25 24h3v1h-3zM30 24h2v1h-2zM33 24h1v1h-1zM3 25h1v1h-1zM6 25h1v1h-1zM8 25h2v1h-2zM13 25h3v1h-3zM17 25h3v1h-3zM24 25h6v1h-6zM33 25h3v1h-3zM3 26h1v1h-1zM5 26h4v1h-4zM12 26h1v1h-1zM17 26h1v1h-1zM19 26h3v1h-3zM25 26h2v1h-2zM30 26h1v1h-1zM33 26h1v1h-1zM3 27h2v1h-2zM6 27h1v1h-1zM9 27h1v1h-1zM15 27h1v1h-1zM17 27h2v1h-2zM22 27h1v1h-1zM26 27h7v1h-7zM11 28h2v1h-2zM14 28h1v1h-1zM16 28h4v1h-4zM21 28h1v1h-1zM25 28h1v1h-1zM27 28h1v1h-1zM31 28h1v1h-1zM33 28h2v1h-2zM3 29h7v1h-7zM11 29h1v1h-1zM13 29h2v1h-2zM16 29h1v1h-1zM18 29h2v1h-2zM21 29h2v1h-2zM24 29h4v1h-4zM29 29h1v1h-1zM31 29h1v1h-1zM33 29h1v1h-1zM3 30h1v1h-1zM9 30h1v1h-1zM11 30h1v1h-1zM15 30h2v1h-2zM19 30h1v1h-1zM23 30h1v1h-1zM26 30h2v1h-2zM31 30h4v1h-4zM3 31h1v1h-1zM5 31h3v1h-3zM9 31h1v1h-1zM11 31h1v1h-1zM15 31h1v1h-1zM18 31h1v1h-1zM20 31h2v1h-2zM23 31h2v1h-2zM26 31h6v1h-6zM34 31h2v1h-2zM3 32h1v1h-1zM5 32h3v1h-3zM9 32h1v1h-1zM11 32h1v1h-1zM16 32h2v1h-2zM20 32h1v1h-1zM23 32h1v1h-1zM26 32h3v1h-3zM30 32h1v1h-1zM33 32h1v1h-1zM35 32h1v1h-1zM3 33h1v1h-1zM5 33h3v1h-3zM9 33h1v1h-1zM12 33h2v1h-2zM16 33h2v1h-2zM19 33h3v1h-3zM23 33h1v1h-1zM25 33h2v1h-2zM28 33h1v1h-1zM30 33h6v1h-6zM3 34h1v1h-1zM9 34h1v1h-1zM12 34h2v1h-2zM18 34h2v1h-2zM26 34h1v1h-1zM29 34h3v1h-3zM33 34h3v1h-3zM3 35h7v1h-7zM11 35h1v1h-1zM13 35h2v1h-2zM20 35h1v1h-1zM23 35h1v1h-1zM26 35h6v1h-6z"/></svg><p>Point your Android phone's camera at this to open the page there, then sign in and download.</p></div></div></section>
+  <section class="box"><div><h2>How to install</h2><ol>
+    <li><div><h3>Sign in, then tap Download</h3><p>Use your IIT Ropar Google account. Your browser may ask if you're sure about the file.</p></div></li>
+    <li><div><h3>Open the file</h3><p>The first time, Android asks you to allow installs from your browser.</p></div></li>
+    <li><div><h3>Tap Install</h3><p>Then open it and sign in with the same account.</p></div></li>
+  </ol></div></section>
+  <section class="box warn"><div><h2>If your phone warns you</h2>
+    <p class="why">Android warns about most apps from outside the Play Store. Ours isn't on the Play Store or registered with Google.</p>
+    <dl>
+      <div><dt>File might be harmful</dt><dd>Browsers say this about app files. Tap <b>Download anyway</b>.</dd></div>
+      <div><dt>Not allowed to install unknown apps</dt><dd>Tap <b>Settings</b>, turn on <b>Allow from this source</b>, then go back. If nothing happens, open the file again. You can turn it off once the app is installed.</dd></div>
+      <div><dt>App scan recommended</dt><dd>Google hasn't seen the app before. Tap <b>Scan app</b> and wait for the result.</dd></div>
+    </dl>
+    <p class="stop"><b>Any other warning?</b> Don't install it. Tell us what it says first. And only get the app from thirtyatrpr.web.app.</p>
+  </div></section>
+</div>
+</main>
+<div class="bar"><form class="ask" id="ask" hidden><label for="said">Your name in the WhatsApp group</label><input id="said" maxlength="60" autocomplete="off" enterkeyhint="send"></form>
+<button class="get" id="get" type="button" data-do="wait" disabled><svg class="g" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><svg class="d" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M3 0h2v3h2v1H6v1H5v1H3V5H2V4H1V3h2zM0 7h8v1H0z"/></svg><span id="word">Download</span></button><p><span id="info" role="status">Checking who you are…</span> <button type="button" id="other" hidden>Use another account</button></p><noscript><p>Turn on JavaScript to sign in and download.</p></noscript></div>
+<script>
+(function(){
+'use strict';
+if(!/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent) && !(/Mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1)) document.getElementById('scan').hidden = false;
+var strip = document.getElementById('strip'), what = document.getElementById('what'), at = 0;
+strip.addEventListener('scroll', function(){
+  var mid = strip.scrollLeft + strip.clientWidth / 2, l = strip.children, best = 0; for(var i = 1; i < l.length; i++) if(Math.abs(l[i].offsetLeft + l[i].offsetWidth / 2 - mid) < Math.abs(l[best].offsetLeft + l[best].offsetWidth / 2 - mid)) best = i;
+  if(best !== at){ at = best; what.firstElementChild.textContent = l[at].dataset.t; what.lastElementChild.textContent = l[at].dataset.p; }
+}, { passive: true });
+document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--sky1').trim();
+})();
+</script>
+<script type="module">
+// Sign in with the institute's Google account, then the file. Who may have it is decided by firestore.rules (appTeam, /appAccess, /appFiles/open), never here:
+// this page only shows the answer. The file sits in the database in slices, because the free plan can't host an app file, and a public link would skip the sign-in.
+const $ = (id) => document.getElementById(id), get = $('get'), info = $('info'), ask = $('ask'), other = $('other'), V = 'https://www.gstatic.com/firebasejs/12.19.0/firebase-';
+const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('emu');   // on this computer only: a pretend database, for testing
+let A, F, auth, db, user = null, entry = '', mine = null, file = null, saved = null, stop = null, turn = 0;
+function show(act, word, say, more) { get.dataset.do = act; get.disabled = /^(wait|sent|no|full)$/.test(act); $('word').textContent = word; info.textContent = say; ask.hidden = act !== 'ask'; other.hidden = !(more || (user && act !== 'wait')); }
+const size = () => 'Version ' + file.name + ', ' + (file.size / 1e6).toFixed(1) + ' MB, for Android 8 or newer';
+const lost = (e) => { const c = String(e && e.code); if (/resource-exhausted/.test(c)) return full(); show('again', 'Try again', 'Couldn\'t reach the server. Check your connection.'); };
+
+// At most this many people a day, so downloads never use up what everyone's timetable needs from the free plan. A day starts at 1:30 PM here, when Google's
+// allowance starts again. The count is kept by the realtime database (database.rules.json holds the same number); coming back the same day isn't counted twice.
+const LIMIT = 800, DAY = 864e5, FROM = 288e5;
+let ahead = 0, tick = 0, before = '';
+const now = () => Date.now() + ahead, today = () => Math.floor((now() - FROM) / DAY);
+async function clock() { try { const r = await fetch('/manifest.webmanifest?' + Date.now(), { method: 'HEAD', cache: 'no-store' }), t = Date.parse(r.headers.get('date')); if (t) ahead = Math.abs(t - Date.now()) < 5000 ? 0 : t - Date.now(); } catch (e) {} }
+async function count(path, body) {
+  const at = local ? 'http://127.0.0.1:9000/apk/' : 'https://thirtyatrpr-default-rtdb.asia-southeast1.firebasedatabase.app/apk/', stopper = new AbortController(), t = setTimeout(() => stopper.abort(), 8000);
+  try { return await fetch(at + today() + path + '.json?' + (local ? 'ns=demo-thirty-default-rtdb&' : '') + 'auth=' + await user.getIdToken(), { method: body ? 'PATCH' : 'GET', body: body && JSON.stringify(body), signal: stopper.signal }); } finally { clearTimeout(t); }
+}
+// Is there room for this person today? If the count itself can't be reached, nobody is kept out.
+async function room() {
+  try { await clock(); const [n, me] = await Promise.all([count('/n'), count('/who/' + user.uid)]); return !n.ok || !me.ok || (await me.json()) === true || ((await n.json()) || 0) < LIMIT; } catch (e) { return true; }
+}
+async function taken() {   // one place, taken as the download starts
+  try { const r = await count('', { n: { '.sv': { increment: 1 } }, ['who/' + user.uid]: true }); if (r.ok) used(); return r.ok || await room(); } catch (e) { return true; }
+}
+// One more on the day's total for /analytics; nobody is held up by it.
+async function used() { try { const day = Math.floor((now() + 198e5) / DAY); await fetch((local ? 'http://127.0.0.1:9000/uses.json?ns=demo-thirty-default-rtdb&' : 'https://thirtyatrpr-default-rtdb.asia-southeast1.firebasedatabase.app/uses.json?') + 'auth=' + await user.getIdToken(), { method: 'PATCH', body: JSON.stringify({ ['n/get/' + day]: { '.sv': { increment: 1 } }, ['who/get/' + day + '/' + user.uid]: true }) }); } catch (e) {} }
+function full() {
+  clearTimeout(tick); const till = (today() + 1) * DAY + FROM, left = till - now(), h = Math.ceil(left / 36e5), m = Math.max(1, Math.ceil(left / 6e4));
+  show('full', 'Come again in ' + (m > 60 ? h + ' hours' : m === 1 ? '1 minute' : m + ' minutes'), 'Today\'s downloads are used up. They\'re back at ' + new Date(till).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }).toUpperCase() + '.');
+  before = turn; tick = setTimeout(() => { if (get.dataset.do !== 'full' || before !== turn) return; if (now() >= till) look(); else full(); }, Math.min(6e4, left + 1500 + Math.random() * 2e4));
+}
+
+try {
+  const [P, a, f] = await Promise.all([import(V + 'app.js'), import(V + 'auth.js'), import(V + 'firestore.js')]); A = a; F = f;
+  const app = P.initializeApp({ projectId: local ? 'demo-thirty' : 'thirtyatrpr', appId: '1:179913818545:web:5b9ac08846032badbafd90', apiKey: atob('QUl6YVN5QWhCVHNmdVV6X0htc1FJMGl5blVQRVhhbGdTbEJ0c1p3'), authDomain: 'thirtyatrpr.firebaseapp.com', messagingSenderId: '179913818545' });
+  auth = A.getAuth(app); db = F.getFirestore(app);
+  if (local) { A.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); F.connectFirestoreEmulator(db, '127.0.0.1', 8080); }
+  A.onAuthStateChanged(auth, (u) => { user = u; mine = file = saved = null; if (stop) stop(); stop = null; who(); });
+} catch (e) { get.dataset.do = 'reload'; get.disabled = false; $('word').textContent = 'Try again'; info.textContent = 'Couldn\'t load sign-in. Check your connection.'; }
+
+function who() {
+  if (!user) return show('in', 'Sign in with Google', 'Use your IIT Ropar account to download the app.');
+  const m = /^([^@]+)@iitrpr\.ac\.in$/i.exec(user.email || ''); entry = m ? m[1].toUpperCase() : '';
+  if (!entry) return show('in', 'Sign in with Google', 'That isn\'t an IIT Ropar account. Yours starts with your entry number and ends in @iitrpr.ac.in.');
+  show('wait', 'Download', 'Checking your account…');
+  // your own record: the button changes by itself the moment you are approved
+  stop = F.onSnapshot(F.doc(db, 'appAccess', entry), (d) => { if (d.metadata.hasPendingWrites) return; mine = d.exists() ? d.data() : null; look(); }, lost);
+}
+async function look() {
+  const n = ++turn;
+  try { const d = await F.getDoc(F.doc(db, 'appFiles', 'now')); if (n !== turn) return; if (!d.exists()) return show('no', 'Not here yet', 'You\'re in. The app isn\'t up yet, so check back soon.'); if (file && file.sha !== d.data().sha) saved = null; file = d.data(); const free = await room(); if (n !== turn) return; if (!free) return full(); show('get', 'Download', size()); }
+  catch (e) {
+    if (n !== turn) return; file = saved = null; if (e.code !== 'permission-denied') return lost(e);
+    if (mine && mine.state === 'asked') return show('sent', 'Request sent', 'The download opens here once you\'re approved.');
+    if (mine && mine.state === 'no') return show('no', 'Not approved', 'Only the team can download the app for now.');
+    if (!/^2026[A-Z]{2}B\d{4}$/.test(entry)) return show('no', 'Team only', 'Only the team can download the app for now.');
+    show('ask', 'Ask for access', 'Only the team can download the app for now.');
+  }
+}
+async function request() {
+  const said = $('said').value.trim(); if (!said) { info.textContent = 'Write your name in the group first.'; $('said').focus(); return; }
+  show('wait', 'Sending…', 'One moment.');
+  try { await F.setDoc(F.doc(db, 'appAccess', entry), { state: 'asked', said, t: F.serverTimestamp() }); } catch (e) { lost(e); }
+}
+async function download() {
+  try {
+    if (!saved) {
+      const parts = [], ids = file.parts, f = file; show('wait', 'Downloading…', '0% of ' + (f.size / 1e6).toFixed(1) + ' MB'); if (!await taken()) return full();
+      for (const id of ids) { const d = await F.getDoc(F.doc(db, 'appFiles', id)); if (!d.exists()) throw { code: 'changed' }; parts.push(d.data().b.toUint8Array()); info.textContent = Math.round(parts.length / ids.length * 100) + '% of ' + (f.size / 1e6).toFixed(1) + ' MB'; }
+      const blob = new Blob(parts, { type: 'application/vnd.android.package-archive' }), h = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
+      if ([...h].map((x) => x.toString(16).padStart(2, '0')).join('') !== f.sha) throw { code: 'changed' };
+      if (f !== file) throw { code: 'changed' }; saved = URL.createObjectURL(blob);
+    }
+    const a = document.createElement('a'); a.href = saved; a.download = 'THIRTY-at-RPR-' + file.name + '.apk'; document.body.append(a); a.click(); a.remove();
+    show('get', 'Download', 'Open the file when it\'s done. Nothing happening? Tap Download again.');
+  } catch (e) { if (e.code === 'changed') { show('again', 'Try again', 'A newer version just came out.'); return; } if (e.code === 'permission-denied') return look(); lost(e); }
+}
+function signIn() {
+  const p = new A.GoogleAuthProvider(); p.setCustomParameters({ hd: 'iitrpr.ac.in', prompt: 'select_account' });
+  const go = local ? A.signInWithCredential(auth, A.GoogleAuthProvider.credential(JSON.stringify({ sub: local, email: local.toLowerCase() + (local.includes('@') ? '' : '@iitrpr.ac.in'), email_verified: true }))) : A.signInWithPopup(auth, p);
+  go.then((r) => { if (user === r.user && !entry) who(); }).catch((e) => { const c = String(e.code); if (/popup-closed|cancelled/.test(c)) return; info.textContent = /popup-blocked/.test(c) ? 'Your browser blocked the sign-in window. Allow it, then tap again.' : /network/.test(c) ? 'Couldn\'t reach Google. Check your connection.' : 'Sign-in didn\'t work. Open this page in Chrome and try again.'; });
+}
+get.addEventListener('click', () => { const d = get.dataset.do; if (d === 'in' || d === 'other') signIn(); else if (d === 'get') download(); else if (d === 'ask') request(); else if (d === 'again') { if (stop) stop(); who(); } else if (d === 'reload') location.reload(); });
+ask.addEventListener('submit', (e) => { e.preventDefault(); request(); });
+other.addEventListener('click', signIn);
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+.deck-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin:26px 0 10px; } .deck-head:first-child{ margin-top:0; } .deck-head h2{ margin:0 !important; flex:1; } .deck-turn{ display:flex; gap:7px; flex:none; }
+.deck-turn button{ width:34px; height:34px; border:0; padding:0; background:var(--well, var(--bg2)); color:var(--ink); font-size:19px; cursor:pointer; --n:3px; clip-path:var(--notch); } .deck-turn button[hidden]{ display:none; } .deck-turn button:disabled{ opacity:.35; cursor:default; } .deck-turn button:not(:disabled):hover{ background:#ffd21f; color:var(--deep); }
+.deck-head.still:not(:has(h2)){ display:none; } .deck{ position:relative; transition:height .22s cubic-bezier(.3,.9,.4,1); display:grid; grid-auto-flow:column; grid-auto-columns:min(100% - 30px, 318px); gap:12px; align-items:start; overflow-x:auto; overflow-y:hidden; scroll-snap-type:x mandatory; scrollbar-width:none; overscroll-behavior-x:contain; } .deck::-webkit-scrollbar{ display:none; } .deck:focus-visible{ outline:3px solid var(--focus); outline-offset:-3px; }
+.deck > *{ scroll-snap-align:start; min-width:0; } .deck.small{ grid-auto-columns:min(46%, 176px); }
+.deck-tabs{ display:flex; gap:7px; margin-bottom:16px; overflow-x:auto; scrollbar-width:none; } .deck-tabs::-webkit-scrollbar{ display:none; } .deck-tabs > *{ flex:none; }
+.deck-card{ background:var(--card2); --n:5px; clip-path:var(--notch); padding:14px 16px 16px; } .deck-card > h3{ margin:0 0 8px; font:400 25px/1.1 var(--pix); display:flex; align-items:baseline; justify-content:space-between; gap:10px; } .deck-card > h3 small{ font:600 13px/1.2 Figtree, system-ui, sans-serif; color:var(--ink-soft); flex:none; }
+@media (prefers-reduced-motion:reduce){ .deck{ transition:none; } }
+@media (max-width:760px){ .deck-head:not(:has(h2)){ display:none; } }
+@media (min-width:761px){ .deck:not(.small){ grid-auto-columns:calc(50% - 6px); } }
+/* rooms: rows inside their building's card */
+.deck-card > .room-card{ background:none !important; padding:10px 0 11px; margin:0; animation:none; } .deck-card > .room-card + .room-card{ border-top:2px solid var(--line, var(--rail)) !important; } .deck-card > .room-card:last-child{ padding-bottom:0; }
+.deck-card .room-name{ font-size:15px; } .deck-card .room-name small{ font-size:12.5px; font-weight:500; color:var(--ink-soft); margin-left:4px; } .deck-card .room-line{ font-size:13px; margin:0 0 6px; }
+#roomGrid{ display:block; } #roomGrid .deck-head{ margin:0 0 8px; }
+.deck + p{ margin-top:12px !important; } .deck + .set, .deck + .acts{ margin-top:14px; }
+@media (min-width:900px){ #roomGrid .deck.deck.deck{ grid-auto-columns:calc((100% - 24px) / 3); } }
+/* a building's card: its colour and its picture on top */
+.deck-card.block{ padding:0 0 14px; } .deck-card.block > header{ position:relative; background:var(--b); color:#fff; padding:13px 16px 15px; min-height:96px; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; align-items:flex-start; gap:7px; } .block > header::after{ content:''; position:absolute; inset:0; box-shadow:inset 0 4px #ffffff55, inset 0 -5px #00000044; pointer-events:none; }
+.block > header i{ position:absolute; inset:4px 0 5px 34%; background-size:cover; background-position:center; -webkit-mask-image:linear-gradient(90deg, #0000, #000 62%); mask-image:linear-gradient(90deg, #0000, #000 62%); } .block > header h3{ position:relative; margin:0; font:400 27px/1 var(--pix); max-width:62%; text-shadow:0 2px #0004; } .block > header b{ position:relative; background:#ffd21f; color:#1c1b3a; font:400 18px/1 var(--pix); padding:3px 8px 5px; }
+.deck-card.block > .room-card{ margin:0 16px; } #roomGrid .deck-tabs .chip{ background:var(--b); color:#fff; } #roomGrid .deck-tabs .chip:hover{ filter:brightness(1.12); }
+#roomGrid .pill{ font:400 17px/1 var(--pix); padding:3px 8px 5px; text-transform:capitalize; color:#fff; } #roomGrid .pill.free{ background:#2f9a44; } #roomGrid .pill.busy{ background:#c02414; } #roomGrid .room-name{ font:400 21px/1.1 var(--pix); }
+#roomGrid .tl{ background:#58b25c; } #roomGrid .tl-block{ background:#d1604c; opacity:1; } #roomGrid .tl-block.other{ background:#dc8a78; } #roomGrid .tl-now{ background:#1c1b3a; }
+#roomGrid .room-name small{ font:500 12.5px/1 Figtree, system-ui, sans-serif; }

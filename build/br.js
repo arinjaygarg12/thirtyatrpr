@@ -3,14 +3,14 @@ import {
   getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import {
-  getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, serverTimestamp
+  getFirestore, collection, doc, writeBatch, deleteField, FieldPath, onSnapshot, serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 
 /* /br — Branch Rep live schedule tool.
-   Pick a kind of student (build/picker.js), see their day exactly as they see it on the dashboard
-   (build/engine.js mirrors app3.js's buildDays(), so hand-made overrides, cancellations, venue
-   relocations, HS/IKS and NSO assignments and every other BR's live changes all show), then remove,
-   move or add things right in that view. Every edit is written to Firestore immediately (live for
+   It opens on the rep's own group and its next class day (build/engine.js mirrors app3.js's buildDays(), so overrides,
+   cancellations, room moves and every other BR's live changes all show), drawn as blocks (build/dayblocks.js). Tapping a
+   class asks one thing, "what about it?": another room, another time, or cancelled, with the free rooms and free times
+   already looked up. Free stretches of the day carry their own "Add". What is live now is listed beside the day. Every edit is written to Firestore immediately (live for
    students within seconds) and recorded as an undoable step — Undo/Redo up top, or Ctrl/⌘+Z.
 
    Firestore doc shape (/scheduleOverlay/{id}) is unchanged from the original wizard, plus three
@@ -81,32 +81,37 @@ function temporalFor(choice, iso){
   if(choice === 'week'){ var w = E.weekRange(iso); return { type: 'week', start: w.start, end: w.end }; }
   return { type: 'date', date: iso };
 }
-function temporalLabel(t){
-  if(!t) return '';
-  if(t.type === 'date') return E.dateLabel(t.date);
-  if(t.type === 'week') return 'week of ' + E.dateLabel(t.start);
-  if(t.type === 'recurring') return 'every ' + t.weekday + (t.from ? ' from ' + E.dateLabel(t.from) : '');
-  return '';
-}
 function temporalChoiceOf(t){ return !t ? 'date' : t.type === 'recurring' ? 'weekly' : t.type === 'week' ? 'week' : 'date'; }
 function minToInput(m){ return String(Math.floor(m/60)).padStart(2, '0') + ':' + String(m%60).padStart(2, '0'); }
 function inputToMin(v){ if(!v) return null; var p = v.split(':'); return (+p[0])*60 + (+p[1]); }
+function people(scope){ var n = studentsOfScope(scope).length; return (scope.type === 'all' ? 'the whole batch' : scopeLabel(scope)) + ' (' + n + (n === 1 ? ' student)' : ' students)'); }
+function onDays(t){ return !t ? '' : t.type === 'date' ? 'on ' + E.dateLabel(t.date) : t.type === 'week' ? 'in the week of ' + E.dateLabel(t.start) : 'every ' + t.weekday + (t.from ? ' from ' + E.dateLabel(t.from) : ''); }
 function summarizeDoc(d){
-  var base = d.show || d.hide;
-  var tail = ' · for <b>' + esc(scopeLabel(base.scope)) + '</b> · ' + esc(temporalLabel(base.temporal));
-  var at = d.hide && d.hide.startMin != null ? ' (' + E.toHHMM(d.hide.startMin) + ')' : '';
-  if(d.hide && d.show) return '✏️ <b>' + esc(d.hide.subject) + '</b>' + at + ' → ' + esc(d.show.title || d.show.subject) + ', ' + E.toHHMM(d.show.startMin) + '–' + E.toHHMM(d.show.endMin) + (d.show.venue ? ' @ ' + esc(d.show.venue) : '') + tail;
-  if(d.hide) return '🚫 <b>' + esc(d.hide.subject) + '</b>' + at + ' removed' + tail;
-  return '➕ <b>' + esc(d.show.title || d.show.subject) + '</b>, ' + E.toHHMM(d.show.startMin) + '–' + E.toHHMM(d.show.endMin) + (d.show.venue ? ' @ ' + esc(d.show.venue) : '') + tail;
+  var s = d.show, h = d.hide, b = s || h, tail = ' ' + esc(onDays(b.temporal)), at = function(m){ return m == null ? '' : ' at ' + E.toHHMM(m); };
+  if(h && s) return '<b>' + esc(h.subject) + '</b>' + (h.startMin != null && h.startMin !== s.startMin ? ' moves from ' + E.toHHMM(h.startMin) + ' to ' + BLOCKS.span(s.startMin, s.endMin) : at(s.startMin) + ' is changed') + (s.venue ? ', in ' + esc(s.venue) : '') + tail;
+  if(h) return '<b>' + esc(h.subject) + '</b>' + at(h.startMin) + ' is cancelled' + tail;
+  return '<b>' + esc(s.title || s.subject) + '</b> is added, ' + BLOCKS.span(s.startMin, s.endMin) + (s.venue ? ' in ' + esc(s.venue) : '') + tail;
 }
 
 /* ================= live data ================= */
 var overlay = [];
 var COL = collection(db, 'scheduleOverlay');
-onSnapshot(COL, function(snap){
-  overlay = snap.docs.map(function(d){ return Object.assign({ id: d.id }, d.data()); });
+// Students read one document, /scheduleNow/now = { docs: { id: change }, last: id }, so an opening costs one read. Each save
+// writes the change and its copy there in one batch; firestore.rules refuses a save where the two differ.
+var NOW = doc(db, 'scheduleNow', 'now');
+function saveChange(ref, data){
+  var b = writeBatch(db), at = new FieldPath('docs', ref.id), docs = {};
+  if(data) b.set(ref, data); else b.delete(ref);
+  docs[ref.id] = data || deleteField();
+  b.set(NOW, { docs: docs, last: ref.id }, { mergeFields: [at, 'last'] });
+  return b.commit().then(function(){ if(E.nudge) E.nudge(); });
+}
+onSnapshot(DATA.term ? NOW : COL, { includeMetadataChanges: true }, function(snap){
+  if(snap.metadata.fromCache && !overlay.length) return;   // no connection yet: not the same as no changes
+  var all = snap.docs ? null : snap.exists() && snap.data().docs || {};
+  overlay = (all ? Object.keys(all).map(function(id){ return Object.assign({ id: id }, all[id]); }) : snap.docs.map(function(d){ return Object.assign({ id: d.id }, d.data()); })).filter(E.thisTerm);
   E.setOverlay(overlay);
-  if(me){ renderView(); if(state.tab === 'changes') renderChanges(); }
+  if(me) refresh();
 }, function(err){ toast('Live data unavailable: ' + (err && err.message ? err.message : err)); });
 
 /* ================= undo / redo =================
@@ -126,32 +131,33 @@ function stamp(data){
 }
 function opCreate(data){
   var ref = doc(COL);
-  return { run: function(){ return setDoc(ref, stamp(data)); }, back: function(){ return deleteDoc(ref); } };
+  return { run: function(){ return saveChange(ref, stamp(data)); }, back: function(){ return saveChange(ref, null); } };
 }
 function opDelete(d){
   var ref = doc(db, 'scheduleOverlay', d.id);
-  return { run: function(){ return deleteDoc(ref); }, back: function(){ return setDoc(ref, stamp(d)); } };
+  return { run: function(){ return saveChange(ref, null); }, back: function(){ return saveChange(ref, stamp(d)); } };
 }
 function opReplace(d, after){
   var ref = doc(db, 'scheduleOverlay', d.id);
-  return { run: function(){ return setDoc(ref, stamp(after)); }, back: function(){ return setDoc(ref, stamp(d)); } };
+  return { run: function(){ return saveChange(ref, stamp(after)); }, back: function(){ return saveChange(ref, stamp(d)); } };
 }
 function chain(fns){ return fns.reduce(function(p, f){ return p.then(f); }, Promise.resolve()); }
 function perform(label, ops){
-  if(busy || !ops.length) return Promise.resolve();
+  if(busy || !ops.length) return Promise.resolve(false);
+  if(navigator.onLine === false){ toast('You are offline. Nothing was changed.'); return Promise.resolve(false); }
   busy = true;
-  var action = { label: label, ops: ops };
+  var action = { label: label, ops: ops, iso: state.iso };   // Undo goes back to the day it was done on
   return chain(ops.map(function(o){ return o.run; })).then(function(){
     past.push(action); future = [];
-    toast(label, true);
-  }).catch(function(err){ toast('Failed: ' + (err && err.message ? err.message : err)); })
+    toast(label, true); return true;
+  }).catch(function(err){ toast('It didn\'t save: ' + (err && err.message ? err.message : err)); return false; })
     .finally(function(){ busy = false; paintHistory(); });
 }
 function undo(){
   if(busy || !past.length) return;
   busy = true;
   var a = past.pop();
-  chain(a.ops.slice().reverse().map(function(o){ return o.back; })).then(function(){ future.push(a); toast('Undone: ' + a.label); })
+  chain(a.ops.slice().reverse().map(function(o){ return o.back; })).then(function(){ future.push(a); goTo(a.iso); toast('Undone: ' + a.label); })
     .catch(function(err){ past.push(a); toast('Undo failed: ' + (err && err.message ? err.message : err)); })
     .finally(function(){ busy = false; paintHistory(); });
 }
@@ -165,7 +171,7 @@ function redo(){
 }
 function paintHistory(){
   var u = document.getElementById('undoBtn'), r = document.getElementById('redoBtn');
-  u.disabled = !past.length; r.disabled = !future.length;
+  u.hidden = !past.length; r.hidden = !future.length;
   u.title = past.length ? 'Undo: ' + past[past.length-1].label.replace(/<[^>]+>/g, '') : 'Nothing to undo';
   r.title = future.length ? 'Redo: ' + future[future.length-1].label.replace(/<[^>]+>/g, '') : 'Nothing to redo';
 }
@@ -223,7 +229,7 @@ function removeOps(row, whoIdxs, temporal, note){
       return [opDelete(d)];
     }
   }
-  return [opCreate({ hide: { subject: it.subject, startMin: it.sMin, scope: scope, temporal: temporal }, show: null, note: note || null })];
+  return [opCreate({ hide: { subject: it.subject, startMin: temporal.type === 'week' ? null : it.sMin, scope: scope, temporal: temporal }, show: null, note: note || null })];
 }
 function editOps(row, whoIdxs, fields, temporal, note){
   var it = row.item;
@@ -267,307 +273,248 @@ function restoreOps(row, whoIdxs){
   return [opCreate({ hide: null, show: { subject: it.subject, category: it.category || null, title: it.title, startMin: it.sMin, endMin: it.eMin, venue: it.venue || null, scope: compileScope(whoIdxs), temporal: d.hide.temporal }, note: null })];
 }
 
-/* ================= view ================= */
-var state = { tab: 'tt', iso: E.todayISO(), sel: { idxs: [], label: '' }, ed: null };
-var picker = null;
-var viewRows = {};
-
+/* ================= the day ================= */
+var state = { iso: null, sel: { idxs: [], label: '' }, ed: null, changes: false, old: false };
+var picker = null, viewRows = {}, gaps = [], flash = null;
+var $ = function(id){ return document.getElementById(id); };
+var ROOM = BLOCKS.icon(['.########.', '.########.', '.########.', '.########.', '.######.#.', '.########.', '.########.', '.########.', '.########.', '##########']),
+    TIME = BLOCKS.icon(['..######..', '.##....##.', '##..#...##', '#...#....#', '#...#....#', '#...###..#', '#........#', '##......##', '.##....##.', '..######..']),
+    STOP = BLOCKS.icon(['##......##', '###....###', '.###..###.', '..######..', '...####...', '...####...', '..######..', '.###..###.', '###....###', '##......##']);
+function shortDay(iso){ return iso === E.todayISO() ? 'Today' : iso === E.addDaysISO(E.todayISO(), 1) ? 'Tomorrow' : E.dateLabel(iso); }
+function hasChange(iso){ var on = E.dayContext(iso).baseClasses, m = E.maskOf(state.sel.idxs); return overlay.some(function(d){ var b = d.show || d.hide; return b && b.temporal && (on || b.temporal.type === 'date') && E.overlayAppliesOnDate(b.temporal, iso) && studentsOfScope(b.scope).some(function(i){ return m[i]; }); }); }
+// The day a rep most likely means: today while something is still to come, otherwise the next day with classes.
+function nextDay(idxs){
+  var t = E.todayISO(), now = E.nowMinutes();
+  for(var i = 0; i < 21; i++){ var iso = E.addDaysISO(t, i); if(idxs.some(function(x){ return E.studentDay(E.ROSTER[x], iso).items.some(function(it){ return it.sMin != null && (i || it.eMin == null || it.eMin > now); }); })) return iso; }
+  return t;
+}
+function refresh(){
+  // Someone typing keeps their box: the news from others waits until they are done.
+  var f = document.activeElement; if(state.ed && f && f.closest && f.closest('.editor') && /INPUT/.test(f.tagName)) return;
+  renderView();
+}
 function renderView(){
-  var box = document.getElementById('studentView');
-  var iso = state.iso;
-  document.getElementById('dayDate').innerHTML = esc(E.dateLabel(iso)) + (iso === E.todayISO() ? ' <span class="muted">· today</span>' : '') + ' <span class="mp-caret">&#9662;</span>';
-  MonthPick.slide(box, renderView.lastIso, iso); renderView.lastIso = iso;
-  var idxs = state.sel.idxs;
-  if(!idxs.length){
-    box.innerHTML = '<div class="empty-hint">Pick students in “whose timetable?”. Their day shows up here exactly as it does on their dashboard — every override included — and you can remove, move or add things right here.</div>';
-    return;
-  }
-  var same = E.isHomogeneousDay(idxs, iso);
-  var d = E.cohortDay(idxs, iso, { withHidden: true });
-  var ctx = E.dayContext(iso);
-  viewRows = {};
-  var n = 0;
-  function reg(r){ var k = 'r' + (n++); viewRows[k] = r; return k; }
-
-  var html = '<div class="view-head"><b>' + esc(state.sel.label) + '</b> · ' + idxs.length + ' student' + (idxs.length === 1 ? '' : 's') +
-    (idxs.length > 1 ? (same ? '<span class="same-badge same">identical day</span>' : '<span class="same-badge mixed">days differ</span>') : '') + '<br>' +
-    '<span class="muted">' + (same ? 'This is literally what each of them sees today on their dashboard.' : 'Each line says who it’s for. Use “narrow to” in the picker to see one kind of student.') + '</span></div>';
-  d.notes.forEach(function(note){ html += '<div class="day-note">' + esc(note) + '</div>'; });
-  if(ctx.examLabel) html += '<div class="day-note">' + esc(ctx.examLabel) + '</div>';
-  if(state.ed && state.ed.mode === 'add') html += editorHtml();
-  if(!d.timeline.length && !d.untimed.length) html += '<div class="empty-hint">Nothing scheduled.</div>';
-  d.timeline.forEach(function(slot){
-    html += '<div class="slot"><div class="slot-time">' + E.toHHMM(slot.sMin) + '</div><div class="slot-rows">';
-    slot.rows.forEach(function(r){ html += rowHtml(r, reg(r), !same); });
-    html += '</div></div>';
+  var box = $('studentView'), idxs = state.sel.idxs, iso = state.iso; $('screen-tt').classList.toggle('nobody', !idxs.length);
+  if(!idxs.length){ box.innerHTML = ''; $('changes').innerHTML = ''; return; }
+  $('dayDate').innerHTML = esc(E.dateLabel(iso)) + ' <span class="mp-caret">&#9662;</span>'; $('todayBtn').hidden = iso === E.todayISO();
+  $('weekStrip').innerHTML = BLOCKS.week(idxs, iso, hasChange);
+  var same = E.isHomogeneousDay(idxs, iso), d = E.cohortDay(idxs, iso, { withHidden: true }), ctx = E.dayContext(iso), n = 0, now = iso === E.todayISO() ? E.nowMinutes() : null, ed = state.ed;
+  viewRows = {}; gaps = [];
+  var reg = function(r){ var k = 'r' + (n++); viewRows[k] = r; return k; }, mine = function(r){ return ed && ed.row && ed.rowUid === r.item.uid && ed.whoKey === r.who.join(','); };
+  var notes = d.notes.concat(ctx.examLabel ? [ctx.examLabel] : []);
+  var html = notes.map(BLOCKS.note).join('') + (ed && ed.mode === 'add' && ed.gap == null ? editorHtml() : '');
+  if(!d.timeline.length && !d.untimed.length) html += '<div class="bk-none"><b>Nothing on this day</b>' + (ed && ed.mode === 'add' ? '' : '<button class="btn btn-primary" data-act="add">Add something</button>') + '</div>' + hiddenOnly();
+  else html += BLOCKS.day(d, {
+    block: function(r){
+      var it = r.item, ov = it.source === 'overlay', open = mine(r), hot = flash && flash.until > Date.now() && it.sMin === flash.s && it.subject === flash.subject;
+      return BLOCKS.block(r, { many: !same, now: now, tag: it.subject ? 'button' : 'div', attr: it.subject ? 'data-act="pick" data-row="' + reg(r) + '" aria-expanded="' + !!open + '"' : '', cls: (hot ? 'bk-pop' : '') + (ed && ed.row && !open ? ' dim' : ''),
+        extra: (ov ? '<span class="bk-tag">Changed by ' + esc(nameOf(it.contributedBy)) + '</span>' + (it.overlay.note ? '<span class="bk-note">\u201c' + esc(it.overlay.note) + '\u201d</span>' : '') : it.source === 'override' ? '<span class="bk-tag">Only this day</span>' : '') });
+    },
+    after: function(s){ return s.rows.some(mine) ? editorHtml() : ''; },
+    gap: function(w){ var i = gaps.push(w) - 1; return ed && ed.mode === 'add' && ed.gap === i ? editorHtml() : '<div class="bk-gap"><span>Free ' + BLOCKS.span(w[0], w[1]) + '</span><button class="bk-do" data-act="add" data-gap="' + i + '">+ Add here</button></div>'; },
+    gone: gone
   });
-  if(d.untimed.length){
-    html += '<div class="slot"><div class="slot-time">time tbc</div><div class="slot-rows">';
-    d.untimed.forEach(function(r){ html += rowHtml(r, reg(r), !same); });
-    html += '</div></div>';
-  }
-  if(d.hidden.length){
-    html += '<div class="slot"><div class="slot-time" style="color:var(--rose)">removed</div><div class="slot-rows">';
-    d.hidden.forEach(function(r){ html += hiddenRowHtml(r, reg(r), !same); });
-    html += '</div></div>';
-  }
-  if(!state.ed || state.ed.mode !== 'add'){
-    html += '<div class="add-bar"><button class="btn btn-primary" data-act="add">＋ Add something on ' + esc(E.dateLabel(iso)) + '</button></div>';
+  if(d.untimed.some(mine)) html += editorHtml();
+  function hiddenOnly(){ return d.hidden.map(function(r){ var h = gone(r); return h ? '<div class="bk-slot" style="margin-top:9px">' + (r.item.sMin == null ? '<time></time>' : BLOCKS.clock(r.item.sMin)) + '<div class="bk-lane">' + h + '</div></div>' : ''; }).join(''); }
+  function gone(r){
+    var it = r.item, by = it.hiddenBy; if(by.show && by.show.startMin === it.sMin) return '';   // the changed class stands in its place and says so
+    return '<div class="bk gone" style="--c:' + it.color + '">' + (same ? '' : BLOCKS.who(r.label)) + '<b class="bk-what">' + esc(BLOCKS.named(it)) + '</b><small>' + (by.show ? 'Moved' : 'Cancelled') + ' by ' + esc(nameOf(by.createdBy)) + '</small>' + (by.note ? '<span class="bk-note">\u201c' + esc(by.note) + '\u201d</span>' : '') + '<button class="bk-do" style="margin-top:7px" data-act="restore" data-row="' + reg(r) + '">Bring it back</button></div>';
   }
   box.innerHTML = html;
-  bindEditor();
-}
-// A line everyone in the selection shares just says "all" (quietly) — the who-label is there to
-// point out the lines that DIFFER between the students picked.
-// A room name may wrap between words, never inside one ("SRC-005" stays whole; the browser would
-// otherwise break it at the hyphen), and the "@" stays glued to the room.
-function venueHtml(v){
-  return '@\u00a0' + esc(v).split(' ').map(function(w){ return '<span class="nw">' + w + '</span>'; }).join(' ');
-}
-function whoHtml(label){
-  var t = label.join(' + ');
-  return t === 'everyone selected' ? '<span class="row-who all">all</span>' : '<span class="row-who">' + esc(t) + '</span>';
-}
-function rowHtml(r, key, showWho){
-  var it = r.item;
-  var editing = state.ed && state.ed.rowUid === it.uid && state.ed.whoKey === r.who.join(',');
-  var badge = it.source === 'overlay' ? '<span class="row-badge live">live · ' + esc(nameOf(it.contributedBy)) + '</span>'
-    : it.source === 'override' ? '<span class="row-badge override">one-off</span>' : '';
-  var canAct = !!it.subject;
-  var html = '<div class="row' + (editing ? ' editing' : '') + '"><div class="row-main">' +
-    (showWho ? whoHtml(r.label) : '') +
-    '<span class="row-what" style="color:' + it.color + '">' + esc(it.title) + '</span>' +
-    (it.code && it.code !== it.title ? '<span class="row-code">' + esc(it.code) + '</span>' : '') + badge +
-    (it.venue ? '<span class="row-where">' + venueHtml(it.venue) + '</span>' : '') +
-    (it.eMin != null ? '<span class="row-till">till ' + E.toHHMM(it.eMin) + '</span>' : (it.rawTime ? '<span class="row-till">' + esc(it.rawTime) + '</span>' : '')) +
-    (it.venueMovedFrom ? '<span class="row-moved">moved from ' + esc(it.venueMovedFrom) + '</span>' : '') +
-    (it.source === 'overlay' && it.overlay.note ? '<span class="row-moved" style="color:var(--violet)">“' + esc(it.overlay.note) + '”</span>' : '') +
-    E.seatListHtml(r, esc) + '</div>' +
-    (canAct ? '<div class="row-actions"><button class="icon-btn" data-act="edit" data-row="' + key + '" title="Move / change">✎</button>' +
-      '<button class="icon-btn danger" data-act="remove" data-row="' + key + '" title="Remove">✕</button></div>' : '') +
-    '</div>';
-  if(editing) html += editorHtml();
-  return html;
-}
-function hiddenRowHtml(r, key, showWho){
-  var it = r.item, by = it.hiddenBy;
-  return '<div class="row removed"><div class="row-main">' +
-    (showWho ? whoHtml(r.label) : '') +
-    '<span class="row-what">' + esc(it.title) + '</span>' +
-    (it.sMin != null ? '<span class="row-till">' + E.toHHMM(it.sMin) + '</span>' : '') +
-    '<span class="row-badge removed">' + (by.show ? 'moved' : 'removed') + ' · ' + esc(nameOf(by.createdBy)) + '</span>' +
-    (by.note ? '<span class="row-moved" style="color:var(--violet)">“' + esc(by.note) + '”</span>' : '') +
-    '</div><div class="row-actions"><button class="btn btn-sm" data-act="restore" data-row="' + key + '">Restore</button></div></div>';
+  if(!ed) BLOCKS.land(box, iso + '|' + idxs.join());
+  renderChanges(); say();
 }
 function nameOf(entry){
-  if(!entry) return 'BR';
+  if(!entry) return 'a rep';
   var s = DATA.roster[entry];
   return s ? E.titleCase(s.name).split(' ')[0] : entry;
 }
 
-/* ---- inline editor ---- */
-function openEditor(mode, row){
-  var it = row ? row.item : null;
-  var who = row ? row.who : state.sel.idxs;
+/* ================= changing a class =================
+   ed.mode: 'menu' (what about it?), 'room', 'time', 'edit' (everything at once), 'remove', or 'add'.
+   ed.day: the day it ends up on, which can be another one than the day it is on now. */
+function openEditor(mode, row, gap){
+  var it = row ? row.item : null, w = gap == null ? null : gaps[gap], start = w ? Math.min(Math.max(w[0], w[0] < 540 && w[1] >= 590 ? 540 : w[0]), w[1] - 30) : 600;
   state.ed = {
-    mode: mode, rowUid: it ? it.uid : null, whoKey: row ? row.who.join(',') : null, row: row,
-    rowWho: who, scopeChoice: 'row', when: it && it.overlay ? temporalChoiceOf(it.overlay.show && it.overlay.show.temporal) : 'date',
-    title: it ? (it.code || it.title) : '', start: it && it.sMin != null ? it.sMin : 600, end: it && it.eMin != null ? it.eMin : 650,
-    venue: it ? (it.venue || '') : '', note: ''
+    mode: mode, rowUid: it ? it.uid : null, whoKey: row ? row.who.join(',') : null, row: row, rowWho: row ? row.who : state.sel.idxs, scopeChoice: 'row',
+    when: it && it.overlay ? temporalChoiceOf(it.overlay.show && it.overlay.show.temporal) : 'date', gap: gap == null ? null : gap, day: state.iso, fresh: true,
+    title: it ? (it.code || it.title) : '', start: it && it.sMin != null ? it.sMin : start, end: it && it.eMin != null ? it.eMin : it && it.sMin != null ? it.sMin + 50 : w ? Math.min(start + 50, w[1]) : start + 50, venue: it ? (it.venue || '') : '', note: ''
   };
-  renderView();
-  var first = document.querySelector('.editor input:not([type=hidden])');
-  if(first && mode !== 'remove') first.focus();
+  state.ed.was = { start: state.ed.start, end: state.ed.end, venue: state.ed.venue, title: state.ed.title };
+  show(true);
 }
-// "For": the students on that line (or the whole selection, when adding), or the whole batch —
+function setMode(m){ var ed = state.ed, w = ed.was; ed.mode = m; ed.fresh = true; ed.allRooms = false; ed.own = false; ed.start = w.start; ed.end = w.end; ed.venue = w.venue; ed.title = w.title; ed.day = state.iso; show(true); }
+function close(){ state.ed = null; renderView(); }
+// Draws the day again with the editor grown open, and brings it into sight.
+function show(grow){
+  renderView(); var el = document.querySelector('.editor'); if(!el) return; if(state.ed) state.ed.fresh = false;
+  if(grow && el.animate && !BLOCKS.calm()) el.animate([{ height: 0, opacity: 0, paddingTop: 0, paddingBottom: 0 }, { height: el.offsetHeight + 'px', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.3,1.2,.5,1)' });
+  setTimeout(function(){ if(el.isConnected) el.scrollIntoView({ block: 'nearest', behavior: BLOCKS.calm() ? 'auto' : 'smooth' }); }, grow ? 290 : 0);
+}
+// "For": the students on that block (or everyone picked, when adding), or the whole batch —
 // the one wider scope every BR may write (common-to-everyone changes are collectively managed).
 function scopeOptions(){
-  var ed = state.ed;
-  var who = ed.row ? ed.rowWho : state.sel.idxs;
-  var label = E.sameSet(who, state.sel.idxs) ? state.sel.label : E.describe(who).join(' + ');
-  var opts = [{ id: 'row', label: label, n: who.length }];
-  if(who.length !== E.N) opts.push({ id: 'all', label: 'the whole batch', n: E.N });
+  var ed = state.ed, who = ed.rowWho, label = E.sameSet(who, state.sel.idxs) ? state.sel.label : E.describe(who).join(' + '), opts = [{ id: 'row', label: label, n: who.length }];
+  if(who.length !== E.N) opts.push({ id: 'all', label: 'The whole batch', n: E.N });
   return opts;
 }
-function whoForChoice(){
-  var ed = state.ed;
-  if(ed.scopeChoice === 'all') return allIdxs();
-  return ed.row ? ed.rowWho : state.sel.idxs;
+function whoForChoice(){ return state.ed.scopeChoice === 'all' ? allIdxs() : state.ed.rowWho; }
+function freeRooms(iso, s, e){ return E.ALL_VENUES.filter(function(v){ var st = E.venueStatus(v.key, iso, s); return st.free && (st.until == null || st.until >= e); }); }
+function near(l, venue){ var b = String(venue || '').split(/[-\s]/)[0].toLowerCase(), f = function(v){ return v.name.toLowerCase().indexOf(b) === 0 ? 0 : 1; }; return b ? l.slice().sort(function(x, y){ return f(x) - f(y); }) : l; }   // the same building first
+// Times in the coming week when all of them are free, each with a room that is free too.
+function freeTimes(){
+  var ed = state.ed, who = whoForChoice(), dur = Math.max(15, ed.was.end - ed.was.start), days = [], today = E.todayISO(), now = E.nowMinutes(), from = state.iso < today ? today : state.iso, key = [who.join(), dur, from, E.overlayVersion()].join('|');
+  if(freeTimes.key === key) return freeTimes.l;
+  for(var i = 0; i < 7; i++) days.push(E.addDaysISO(from, i));
+  var r = E.findSlots(who.map(function(i){ return E.ROSTER[i]; }), days, dur, 540, 1080, 30).filter(function(x){ return x.iso !== today || x.ws > now; });
+  r.forEach(function(x){ x.meal = E.mealWindows(x.iso).some(function(w){ return Math.max(w.s, x.ws) < Math.min(w.e, x.we); }) ? 1 : 0; });
+  r.sort(function(a, b){ return b.pct - a.pct || a.meal - b.meal || (a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : a.ws - b.ws); });
+  var l = E.diversifySlots(r, 8, 2).sort(function(a, b){ return a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : a.ws - b.ws; });
+  l.forEach(function(x){ var rooms = near(freeRooms(x.iso, x.ws, x.we), ed.was.venue), k = E.venueKey(ed.was.venue || ''); x.room = !ed.was.venue ? '' : rooms.some(function(v){ return v.key === k; }) ? ed.was.venue : rooms.length ? rooms[0].name : ''; });
+  freeTimes.key = key; return freeTimes.l = l;
 }
-function freeRoomsHtml(){
-  var ed = state.ed;
-  if(ed.start == null || ed.end == null || ed.end <= ed.start) return '';
-  var free = E.ALL_VENUES.filter(function(v){
-    var st = E.venueStatus(v.key, state.iso, ed.start);
-    return st.free && (st.until == null || st.until >= ed.end);
-  });
-  if(!free.length) return '<div class="ed-hint">No known room is free for that whole slot.</div>';
-  return '<div class="ed-hint">Free then (all batches):</div><div class="ed-rooms">' + free.slice(0, 14).map(function(v){
-    return '<button class="chip' + (E.venueKey(ed.venue) === v.key ? ' on' : '') + '" data-room="' + esc(v.name) + '">' + esc(v.name) + '</button>';
-  }).join('') + '</div>';
+function roomsHtml(){
+  var ed = state.ed; if(ed.start == null || ed.end <= ed.start) return '';
+  var l = near(freeRooms(ed.day, ed.start, ed.end), ed.was.venue), k = E.venueKey(ed.venue || '');
+  if(!l.length) return '<p class="ed-hint">No room is known to be free for all of that time.</p>';
+  return '<div class="chips">' + (ed.allRooms ? l : l.slice(0, 9)).map(function(v){ return '<button class="chip' + (v.key === k ? ' on' : '') + '" data-room="' + esc(v.name) + '">' + esc(v.name) + '</button>'; }).join('') + (l.length > 9 && !ed.allRooms ? '<button class="chip ghost" data-act="allrooms">All ' + l.length + ' free rooms</button>' : '') + '</div>';
 }
+function field(name, body, cls){ return '<div class="ed-field' + (cls ? ' ' + cls : '') + '"><label>' + name + '</label>' + body + '</div>'; }
 function editorHtml(){
-  var ed = state.ed;
-  var iso = state.iso;
-  var it = ed.row ? ed.row.item : null;
-  var verb = ed.mode === 'add' ? 'Add' : ed.mode === 'edit' ? 'Move / change' : 'Remove';
-  var whenOpts = [['date', 'Just ' + E.dateLabel(iso)], ['weekly', 'Every ' + E.weekdayNameOf(iso) + ' from now'], ['week', 'This week only']];
-  var html = '<div class="editor"><div class="editor-title">' + verb + (it ? ' <span class="muted">' + esc(it.title) + (it.sMin != null ? ' · ' + E.toHHMM(it.sMin) : '') + '</span>' : '') + '</div>';
-  if(ed.mode !== 'remove'){
-    html += '<div class="ed-grid">' +
-      '<div class="ed-field full"><label>What</label><input class="input" list="subjectList" data-f="title" value="' + esc(ed.title) + '" placeholder="Course code or a name — e.g. MA101, Extra class, Quiz"></div>' +
-      '<div class="ed-field"><label>Starts</label><input class="input" type="time" data-f="start" value="' + minToInput(ed.start) + '"></div>' +
-      '<div class="ed-field"><label>Ends</label><input class="input" type="time" data-f="end" value="' + minToInput(ed.end) + '"></div>' +
-      '<div class="ed-field full"><label>Where</label><input class="input" list="venueList" data-f="venue" value="' + esc(ed.venue) + '" placeholder="Room (optional)">' + '<div data-free-rooms>' + freeRoomsHtml() + '</div></div>' +
-      '</div>';
+  var ed = state.ed, it = ed.row && ed.row.item, wd = E.weekdayNameOf(state.iso), h = '', m = ed.mode, own = it && it.source === 'overlay' && canEditDoc(it.overlay);
+  var head = function(t){ return '<div class="ed-head"><b>' + t + '</b>' + (it && m !== 'menu' ? '<button class="btn btn-sm" data-act="menu">Back</button>' : '') + '<button class="btn btn-sm" data-act="cancel">Close</button></div>'; };
+  if(m === 'menu') return '<div class="editor">' + head('What about this class?') +
+    '<div class="ed-ask"><button class="ed-big" style="--c:#1f62b8" data-act="room">' + ROOM + '<span><b>Change room</b><small>See which are free then</small></span></button><button class="ed-big" style="--c:#8a4fd0" data-act="time">' + TIME + '<span><b>Change time</b><small>See when everyone is free</small></span></button><button class="ed-big" style="--c:#cf2b1b" data-act="remove">' + STOP + '<span><b>Cancel it</b><small>Once, or every ' + wd + '</small></span></button></div>' +
+    '<div class="ed-foot"><button class="btn btn-sm" data-act="edit">Change its name or everything</button>' + (own ? '<button class="btn btn-sm" data-act="undochange">Take back the change made to it</button>' : '') + '</div></div>';
+  h = '<div class="editor">' + head(m === 'room' ? 'Which room?' : m === 'time' ? 'When instead?' : m === 'remove' ? 'Cancel ' + esc(BLOCKS.named(it)) : m === 'add' ? 'Add to ' + esc(shortDay(state.iso)) : 'Change ' + esc(BLOCKS.named(it)));
+  var where = field(m === 'room' ? 'Free then' : 'Room', '<div data-free-rooms>' + roomsHtml() + '</div><input class="input" list="venueList" data-f="venue" value="' + esc(ed.venue) + '" placeholder="Or type a room" aria-label="Room">');
+  var clock = '<div class="ed-row">' + field('Day', '<input class="input" type="date" data-f="day" value="' + ed.day + '">') + field('Starts', '<input class="input" type="time" data-f="start" value="' + minToInput(ed.start) + '">') + field('Ends', '<input class="input" type="time" data-f="end" value="' + minToInput(ed.end) + '">') + '</div>';
+  if(m === 'add' || m === 'edit') h += field('What', '<input class="input" list="subjectList" data-f="title" value="' + esc(ed.title) + '" placeholder="MA102, extra class, quiz">') + clock + where;
+  if(m === 'room') h += where;
+  if(m === 'time'){
+    var l = freeTimes();
+    h += field(l.length && l.every(function(x){ return x.free === x.total; }) ? 'When all of them are free' : 'When most of them are free', '<div class="ed-times">' + l.map(function(x, i){ var on = x.iso === ed.day && x.ws === ed.start && !ed.own && ed.picked; return '<button class="ed-time' + (on ? ' on' : '') + '" data-time="' + i + '"><small>' + esc(shortDay(x.iso)) + '</small><b>' + BLOCKS.span(x.ws, x.we) + '</b><small>' + (x.free < x.total ? x.free + ' of ' + x.total + ' free' : x.room ? esc(x.room) + ' is free' : 'All free') + '</small></button>'; }).join('') + '</div>') +
+      (ed.own ? clock : '<button class="btn btn-sm" data-act="owntime">Another time</button>') + (ed.picked || ed.own ? where : '');
   }
-  html += '<div class="ed-field" style="margin-top:10px;"><label>For</label><div class="chips">' + scopeOptions().map(function(o){
-    return '<button class="chip' + (ed.scopeChoice === o.id ? ' on' : '') + '" data-scope="' + o.id + '">' + esc(o.label) + ' <span class="n">' + o.n + '</span></button>';
-  }).join('') + '</div></div>';
-  html += '<div class="ed-field" style="margin-top:10px;"><label>When</label><div class="chips">' + whenOpts.map(function(w){
-    return '<button class="chip' + (ed.when === w[0] ? ' on' : '') + '" data-when="' + w[0] + '">' + esc(w[1]) + '</button>';
-  }).join('') + '</div></div>';
-  html += '<div class="ed-field" style="margin-top:10px;"><label>Note for students (optional)</label><input class="input" data-f="note" value="' + esc(ed.note) + '" placeholder="e.g. Prof is away — makeup on Saturday"></div>';
-  html += '<div class="ed-actions"><span class="ed-hint grow">Goes live for students as soon as you save · undo anytime.</span>' +
-    '<button class="btn" data-act="cancel">Cancel</button>' +
-    '<button class="btn ' + (ed.mode === 'remove' ? 'btn-danger' : 'btn-primary') + '" data-act="save">' + (ed.mode === 'remove' ? 'Remove' : 'Save') + '</button></div></div>';
-  return html;
+  var opts = scopeOptions(), moved = ed.day !== state.iso, whens = [['date', 'Only ' + (moved ? 'this once' : E.dateLabel(state.iso))], ['weekly', 'Every ' + wd + ' from now']];
+  if(m === 'remove' ? it.source !== 'overlay' : m === 'add' || ed.when === 'week') whens.push(['week', m === 'remove' ? 'Every ' + (it.code || BLOCKS.named(it)) + ' this week' : 'Every day this week']);
+  h += field('How often', '<div class="chips">' + whens.map(function(w){ return '<button class="chip' + (ed.when === w[0] ? ' on' : '') + '" data-when="' + w[0] + '">' + esc(w[1]) + '</button>'; }).join('') + '</div>');
+  if(opts.length > 1) h += field('Who for', '<div class="chips">' + opts.map(function(o){ return '<button class="chip' + (ed.scopeChoice === o.id ? ' on' : '') + '" data-scope="' + o.id + '">' + esc(o.label) + ' <span class="n">' + o.n + '</span></button>'; }).join('') + '</div>');
+  h += field('A note for them, if you like', '<input class="input" data-f="note" maxlength="200" value="' + esc(ed.note) + '" placeholder="The professor is away">');
+  return h + '<div class="ed-say" id="edSay"></div><button class="btn ed-save ' + (m === 'remove' ? 'btn-danger' : 'btn-primary') + '" data-act="save">' + (m === 'remove' ? 'Cancel it' : m === 'add' ? 'Add it' : 'Change it') + '</button></div>';
 }
-function bindEditor(){
-  var box = document.querySelector('.editor');
-  if(!box) return;
-  Array.prototype.forEach.call(box.querySelectorAll('input[data-f]'), function(inp){
-    inp.addEventListener('input', function(){
-      var f = inp.getAttribute('data-f');
-      if(f === 'start' || f === 'end'){
-        var v = inputToMin(inp.value);
-        if(v == null) return;
-        if(f === 'start'){ var dur = state.ed.end - state.ed.start; state.ed.start = v; if(dur > 0){ state.ed.end = v + dur; var endInp = box.querySelector('[data-f="end"]'); if(endInp) endInp.value = minToInput(state.ed.end); } }
-        else state.ed.end = v;
-        var fr = box.querySelector('[data-free-rooms]'); if(fr) fr.innerHTML = freeRoomsHtml();
-      } else state.ed[f] = inp.value;
-    });
-  });
+// What is about to happen, in one sentence, with whatever would clash. '' while something is still missing.
+function plan(){
+  var ed = state.ed, m = ed.mode, it = ed.row && ed.row.item, who = whoForChoice(), scope = compileScope(who), name = it ? BLOCKS.named(it) : ed.title.trim(), o = { warn: [], text: '', no: '' }, t = temporalFor(ed.when, state.iso), all = esc(people(scope));
+  if(!canWriteScope(scope)) o.no = 'You can change things for ' + E.bshort(me.branch) + ', or for the whole batch.';
+  if(m === 'remove'){ o.text = '<b>' + esc(name) + '</b> ' + (ed.when === 'week' ? 'is cancelled all week, from ' + esc(E.dateLabel(t.start)) + ' to ' + esc(E.dateLabel(t.end)) : (it.sMin != null ? 'at ' + E.toHHMM(it.sMin) + ' ' : '') + 'is cancelled ' + esc(onDays(t))) + ', for ' + all + '.'; return o; }
+  if(!name && !ed.title.trim()) o.no = o.no || 'Say what it is first.'; if(ed.end <= ed.start) o.no = o.no || 'It has to end after it starts.';
+  var room = ed.venue.trim(), w = ed.was, time = ed.start !== w.start || ed.end !== w.end || ed.day !== state.iso, moved = ed.day !== state.iso;
+  if(m === 'room' && E.venueKey(room) === E.venueKey(w.venue)) o.no = o.no || 'Pick a room.'; if(m === 'time' && !time) o.no = o.no || 'Pick a time.';
+  if(m === 'edit' && !time && room === w.venue && ed.title === w.title && ed.when === 'date') o.no = o.no || 'Nothing is different yet.';
+  if(o.no) return o;
+  var to = moved ? 'to ' + esc(E.dateLabel(ed.day)) + ', ' + BLOCKS.span(ed.start, ed.end) : BLOCKS.span(ed.start, ed.end);
+  o.text = m === 'add' ? '<b>' + esc(name) + '</b> is added, ' + BLOCKS.span(ed.start, ed.end) + (room ? ' in ' + esc(room) : '') + ', ' + esc(onDays(temporalFor(ed.when, ed.day))) + ', for ' + all + '.'
+    : '<b>' + esc(name) + '</b> ' + (m === 'edit' && ed.title.trim() && ed.title.trim() !== w.title ? 'becomes <b>' + esc(ed.title.trim()) + '</b>, ' : '') + (moved ? 'moves from ' + esc(E.dateLabel(state.iso)) + ' ' + to : time ? 'moves from ' + E.toHHMM(w.start) + ' to ' + to : 'at ' + E.toHHMM(ed.start)) + (room !== w.venue && room ? (time ? ', in ' : ' is in ') + esc(room) + (w.venue && !time ? ' instead of ' + esc(w.venue) : '') : room && time ? ', in ' + esc(room) : '') + (ed.when === 'date' && moved ? '' : ', ' + esc(onDays(t))) + ', for ' + all + '.';
+  if(ed.start != null){
+    var busy = {}, n = 0; who.forEach(function(i){ var hit = E.studentDay(E.ROSTER[i], ed.day).items.filter(function(x){ return x.sMin != null && x.sMin < ed.end && (x.eMin == null ? x.sMin + 50 : x.eMin) > ed.start && !(it && x.sMin === it.sMin && x.subject === it.subject && !moved); })[0]; if(hit){ n++; var c = BLOCKS.named(hit); busy[c] = (busy[c] || 0) + 1; } });
+    if(n) o.warn.push((n === who.length ? (n === 1 ? 'They have ' : 'All of them have ') : n + ' of them ' + (n === 1 ? 'has ' : 'have ')) + Object.keys(busy).sort(function(a, b){ return busy[b] - busy[a]; }).slice(0, 2).join(' or ') + ' then.');
+    if(room){ var b = (E.venueOccupancy(ed.day)[E.venueKey(room)] || []).filter(function(x){ return x.s < ed.end && x.e > ed.start && !(it && !moved && x.s === it.sMin && (x.code === it.subject || x.code === it.code)); })[0]; if(b) o.warn.push(room + ' is taken then by ' + b.code + ' (' + b.who + ').'); }
+  }
+  return o;
 }
+function say(){ var el = $('edSay'); if(!el) return; var p = plan(); el.innerHTML = p.no ? '<p class="wait">' + esc(p.no) + '</p>' : '<p>' + p.text + '</p>' + p.warn.map(function(w){ return '<p class="warn">' + esc(w) + '</p>'; }).join(''); var b = document.querySelector('.ed-save'); if(b) b.disabled = !!p.no; }
+$('studentView').addEventListener('input', function(e){
+  var f = e.target.getAttribute && e.target.getAttribute('data-f'), ed = state.ed; if(!f || !ed) return; var v = e.target.value, box = document.querySelector('.editor');
+  if(f === 'start' || f === 'end'){
+    v = inputToMin(v); if(v == null) return;
+    if(f === 'start'){ var dur = ed.end - ed.start; ed.start = v; if(dur > 0){ ed.end = Math.min(1439, v + dur); box.querySelector('[data-f="end"]').value = minToInput(ed.end); } } else ed.end = v;
+  } else if(f === 'day'){ if(!v) return; ed.day = v; }
+  else ed[f] = v;
+  if(f !== 'note' && f !== 'title'){ var fr = box.querySelector('[data-free-rooms]'); if(fr) fr.innerHTML = roomsHtml(); }
+  say();
+});
 function subjectFromTitle(text){
   var t = text.trim();
   var m = t.match(/^([A-Z]{2,4}\d{3}(?:-[A-Z]+)?)\b/i);
   if(m) return m[1].toUpperCase();
   return t;
 }
-function save(){
-  var ed = state.ed;
-  var who = whoForChoice();
-  var temporal = temporalFor(ed.when, state.iso);
-  var scope = compileScope(who);
-  if(!canWriteScope(scope)){ toast('As ' + E.bshort(me.branch) + ' BR you can change your own branch, or the whole batch.'); return; }
-  var ops, label;
-  var whoLabel = scopeLabel(scope);
-  if(ed.mode === 'remove'){
-    ops = removeOps(ed.row, who, temporal, ed.note);
-    label = 'Removed ' + esc(ed.row.item.title) + ' for ' + esc(whoLabel) + ' · ' + esc(temporalLabel(temporal));
-  } else {
-    if(!ed.title.trim()){ toast('Say what it is first.'); return; }
-    if(ed.end <= ed.start){ toast('End time must be after start time.'); return; }
-    var title = ed.title.trim();
-    var subject = subjectFromTitle(title);
-    var nice = E.courseName(subject);
-    var fields = { subject: subject, title: nice ? subject : title, startMin: ed.start, endMin: ed.end, venue: ed.venue.trim() };
-    if(ed.mode === 'edit'){
-      ops = editOps(ed.row, who, fields, temporal, ed.note);
-      label = 'Moved ' + esc(ed.row.item.title) + ' to ' + E.toHHMM(ed.start) + (fields.venue ? ' @ ' + esc(fields.venue) : '') + ' for ' + esc(whoLabel);
-    } else {
-      ops = addOps(who, fields, temporal, ed.note);
-      label = 'Added ' + esc(nice || title) + ' ' + E.toHHMM(ed.start) + ' for ' + esc(whoLabel);
-    }
+function save(btn){
+  var ed = state.ed, p = plan(); if(p.no || busy) return;
+  var who = whoForChoice(), temporal = temporalFor(ed.when, state.iso), it = ed.row && ed.row.item, note = ed.note.trim(), ops, title = ed.title.trim(), subject = subjectFromTitle(title), nice = E.courseName(subject);
+  var fields = { subject: subject, title: nice ? subject : title, startMin: ed.start, endMin: ed.end, venue: ed.venue.trim() };
+  if(ed.mode === 'remove') ops = removeOps(ed.row, who, temporal, note);
+  else if(ed.mode === 'add') ops = addOps(who, fields, temporalFor(ed.when, ed.day), note);
+  else if(ed.day === state.iso) ops = editOps(ed.row, who, fields, temporal, note);
+  else {   // to another day: it goes from this one and is added there, as one step that one Undo takes back
+    ops = removeOps(ed.row, who, temporal, note || 'Moved to ' + E.dateLabel(ed.day) + ', ' + E.toHHMM(ed.start)).concat([opCreate({ hide: null, show: { subject: subject, category: it.category || null, title: fields.title, startMin: ed.start, endMin: ed.end, venue: fields.venue || null, scope: compileScope(who), temporal: temporalFor(ed.when, ed.day) }, note: note || 'Moved from ' + E.dateLabel(state.iso) + ', ' + E.toHHMM(ed.was.start) })]);
   }
-  state.ed = null;
-  perform(label, ops).then(renderView);
-}
-
-document.getElementById('studentView').addEventListener('click', function(e){
-  var b = e.target.closest('button');
-  if(!b) return;
-  var act = b.getAttribute('data-act');
-  if(act === 'add'){ openEditor('add', null); return; }
-  if(act === 'edit' || act === 'remove'){ openEditor(act, viewRows[b.getAttribute('data-row')]); return; }
-  if(act === 'restore'){
-    var r = viewRows[b.getAttribute('data-row')];
-    var sc = compileScope(r.who);
-    if(!canWriteScope(sc)){ toast('That covers students outside your branch.'); return; }
-    perform('Restored ' + esc(r.item.title) + ' for ' + esc(scopeLabel(sc)), restoreOps(r, r.who)).then(renderView);
-    return;
-  }
-  if(act === 'cancel'){ state.ed = null; renderView(); return; }
-  if(act === 'save'){ save(); return; }
-  if(b.hasAttribute('data-scope')){ state.ed.scopeChoice = b.getAttribute('data-scope'); renderView(); return; }
-  if(b.hasAttribute('data-when')){ state.ed.when = b.getAttribute('data-when'); renderView(); return; }
-  if(b.hasAttribute('data-room')){ state.ed.venue = b.getAttribute('data-room'); renderView(); return; }
-});
-document.querySelector('#screen-tt .daynav').addEventListener('click', function(e){
-  var b = e.target.closest('[data-day]');
-  if(!b) return;
-  var v = b.getAttribute('data-day');
-  state.iso = v === 'today' ? E.todayISO() : E.addDaysISO(state.iso, +v);
-  state.ed = null;
-  renderView();
-});
-// Tap the date for a month picker (build/monthpick.js), in place of the old native date input.
-MonthPick.attach({ anchor: document.getElementById('dayDate'), getIso: function(){ return state.iso; },
-  onPick: function(iso){ state.iso = iso; state.ed = null; renderView(); } });
-
-/* ================= all changes ================= */
-function canEditDoc(d){ var base = d.show || d.hide; return !!base && canWriteScope(base.scope); }
-function renderChanges(){
-  var box = document.getElementById('changesList');
-  var list = overlay.filter(canEditDoc).sort(function(a, b){
-    var ta = a.updatedAt && a.updatedAt.seconds || 0, tb = b.updatedAt && b.updatedAt.seconds || 0;
-    return tb - ta;
+  var label = p.text.replace(/<[^>]+>/g, ''); btn.disabled = true; btn.textContent = 'Saving\u2026';
+  perform(label, ops).then(function(ok){
+    if(!ok){ if(state.ed === ed) renderView(); return; }
+    if(state.ed === ed) state.ed = null; if(ed.mode !== 'remove'){ flash = { s: ed.start, subject: subject, until: Date.now() + 1600 }; state.iso = ed.day; } renderView();
   });
-  if(!list.length){ box.innerHTML = '<div class="empty-hint">No live changes yet.</div>'; return; }
-  box.innerHTML = list.map(function(d){
-    var when = d.updatedAt && d.updatedAt.toDate ? d.updatedAt.toDate().toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
-    return '<div class="change-row"><div class="change-sum">' + summarizeDoc(d) + '</div>' +
-      '<div class="change-meta">by ' + esc(d.createdByName || d.createdBy || '?') + (when ? ' · ' + esc(when) : '') + (d.note ? ' · “' + esc(d.note) + '”' : '') + '</div>' +
-      '<div class="change-actions"><button class="btn btn-sm" data-show="' + d.id + '">Show in timetable</button>' +
-      '<button class="btn btn-sm btn-danger" data-del="' + d.id + '">Delete</button></div></div>';
-  }).join('');
 }
-document.getElementById('changesList').addEventListener('click', function(e){
-  var b = e.target.closest('button');
-  if(!b) return;
-  var id = b.getAttribute('data-show') || b.getAttribute('data-del');
-  var d = overlay.find(function(x){ return x.id === id; });
-  if(!d) return;
-  if(b.hasAttribute('data-del')){ perform('Deleted: ' + summarizeDoc(d).replace(/<[^>]+>/g, ''), [opDelete(d)]); return; }
-  var base = d.show || d.hide;
-  var idxs = studentsOfScope(base.scope);
-  if(me.branch && !me.isCreator) idxs = idxs.filter(function(i){ return E.ROSTER[i].branch === me.branch; });
-  var tmpId = 'tmp:' + d.id;
-  E.UNIT_BY_ID[tmpId] = { id: tmpId, idxs: idxs, mask: E.maskOf(idxs), size: idxs.length, label: scopeLabel(base.scope) };
-  var t = base.temporal;
-  if(t.type === 'date') state.iso = t.date;
-  else if(t.type === 'week') state.iso = t.start;
-  else if(t.type === 'recurring'){
-    var iso = t.from && t.from > E.todayISO() ? t.from : E.todayISO();
-    for(var k=0;k<7 && E.weekdayNameOf(iso) !== t.weekday;k++) iso = E.addDaysISO(iso, 1);
-    state.iso = iso;
-  }
-  picker.set([{ op: 'add', id: tmpId }]);
-  setTab('tt');
-});
 
-/* ================= tabs ================= */
-function setTab(tab){
-  state.tab = tab;
-  Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'), function(b){ b.classList.toggle('active', b.getAttribute('data-tab') === tab); });
-  showScreen(tab === 'tt' ? 'screen-tt' : 'screen-changes');
-  if(tab === 'changes') renderChanges(); else renderView();
+$('studentView').addEventListener('click', function(e){
+  var b = e.target.closest('button'); if(!b) return; var act = b.getAttribute('data-act'), ed = state.ed, row = viewRows[b.getAttribute('data-row')];
+  if(act === 'pick'){ if(b.getAttribute('aria-expanded') === 'true') close(); else openEditor('menu', row); }
+  else if(act === 'add') openEditor('add', null, b.hasAttribute('data-gap') ? +b.getAttribute('data-gap') : null);
+  else if(act === 'restore'){
+    var sc = compileScope(row.who); if(!canWriteScope(sc)) return toast('That is for students outside your branch.');
+    b.disabled = true; perform(esc(BLOCKS.named(row.item)) + ' is back for ' + esc(people(sc)), restoreOps(row, row.who)).then(renderView);
+  }
+  else if(act === 'undochange'){ var d = ed.row.item.overlay; state.ed = null; perform('Taken back: ' + summarizeDoc(d).replace(/<[^>]+>/g, ''), [opDelete(d)]).then(renderView); }
+  else if(act === 'cancel') close();
+  else if(act === 'save') save(b);
+  else if(act === 'allrooms'){ ed.allRooms = true; show(); }
+  else if(act === 'owntime'){ ed.own = true; show(); }
+  else if(/^(menu|room|time|edit|remove)$/.test(act)) setMode(act);
+  else if(b.hasAttribute('data-scope')){ ed.scopeChoice = b.getAttribute('data-scope'); show(); }
+  else if(b.hasAttribute('data-when')){ ed.when = b.getAttribute('data-when'); show(); }
+  else if(b.hasAttribute('data-room')){ ed.venue = b.getAttribute('data-room'); show(); }
+  else if(b.hasAttribute('data-time')){ var x = freeTimes()[+b.getAttribute('data-time')]; ed.day = x.iso; ed.start = x.ws; ed.end = x.we; if(x.room) ed.venue = x.room; ed.picked = true; ed.own = false; show(); }
+});
+function goTo(iso){ if(!iso || iso === state.iso && !state.ed) return; state.iso = iso; state.ed = null; renderView(); }
+$('screen-tt').querySelector('.daynav').addEventListener('click', function(e){ var b = e.target.closest('[data-day]'), v = b && b.getAttribute('data-day'); if(b) goTo(v === 'today' ? E.todayISO() : E.addDaysISO(state.iso, +v)); });
+$('weekStrip').addEventListener('click', function(e){ var b = e.target.closest('[data-pick]'); if(b) goTo(b.getAttribute('data-pick')); });
+// Tap the date for a month picker (build/monthpick.js).
+MonthPick.attach({ anchor: $('dayDate'), getIso: function(){ return state.iso; }, onPick: goTo });
+
+/* ================= what is live ================= */
+function canEditDoc(d){ var base = d.show || d.hide; return !!base && canWriteScope(base.scope); }
+function isOver(d){ var t = (d.show || d.hide).temporal, now = E.todayISO(); return !!t && (t.type === 'date' ? t.date < now : t.type === 'week' ? t.end < now : !!t.until && t.until < now); }
+function renderChanges(){
+  var box = $('changes'), at = function(d){ return d.updatedAt && d.updatedAt.seconds || 0; }, all = overlay.filter(canEditDoc).sort(function(a, b){ return at(b) - at(a); }), now = all.filter(function(d){ return !isOver(d); }), old = all.filter(isOver);
+  var line = function(d){
+    var when = d.updatedAt && d.updatedAt.toDate ? d.updatedAt.toDate().toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/ [ap]m$/, function(x){ return x.toUpperCase(); }) : '';
+    return '<li style="--c:' + (d.show ? '#1f62b8' : '#cf2b1b') + '"><p>' + summarizeDoc(d) + '</p><small>For ' + esc(people((d.show || d.hide).scope)) + '. ' + esc(d.createdBy === me.entry ? 'You' : nameOf(d.createdBy)) + (when ? ', ' + esc(when) : '') + '</small>' + (d.note ? '<small>\u201c' + esc(d.note) + '\u201d</small>' : '') + '<div class="acts"><button class="btn btn-sm" data-show="' + d.id + '">See that day</button><button class="btn btn-sm btn-danger" data-del="' + d.id + '">Take back</button></div></li>'; };
+  box.innerHTML = '<h2>' + (now.length ? 'Live now' : 'No changes are live') + (now.length ? ' <span>' + now.length + '</span>' : '') + '</h2>' + (now.length ? '<ul>' + (state.changes ? now : now.slice(0, 5)).map(line).join('') + '</ul>' : '') + (now.length > 5 && !state.changes ? '<button class="btn btn-sm" data-act="all">Show all ' + now.length + '</button>' : '') +
+    (old.length ? '<button class="btn btn-sm" data-act="old">' + (state.old ? 'Hide the ones that are over' : old.length + (old.length === 1 ? ' that is over' : ' that are over')) + '</button>' + (state.old ? '<ul class="old">' + old.slice(0, 40).map(line).join('') + '</ul>' : '') : '');
 }
-document.getElementById('tabs').addEventListener('click', function(e){ var b = e.target.closest('.tab'); if(b) setTab(b.getAttribute('data-tab')); });
-function showScreen(id){
-  document.querySelectorAll('.screen').forEach(function(s){ s.classList.toggle('active', s.id === id); });
+$('changes').addEventListener('click', function(e){
+  var b = e.target.closest('button'); if(!b) return; var act = b.getAttribute('data-act');
+  if(act === 'all' || act === 'old'){ if(act === 'all') state.changes = true; else state.old = !state.old; BLOCKS.morph(this, renderChanges); return; }
+  var id = b.getAttribute('data-show') || b.getAttribute('data-del'), d = overlay.find(function(x){ return x.id === id; }); if(!d) return;
+  if(b.hasAttribute('data-del')){ b.disabled = true; perform('Taken back: ' + summarizeDoc(d).replace(/<[^>]+>/g, ''), [opDelete(d)]).then(renderView); return; }
+  var base = d.show || d.hide, idxs = studentsOfScope(base.scope), t = base.temporal, iso;
+  if(me.branch && !me.isCreator) idxs = idxs.filter(function(i){ return E.ROSTER[i].branch === me.branch; });
+  if(t.type === 'date') iso = t.date; else if(t.type === 'week') iso = t.start;
+  else { iso = t.from && t.from > E.todayISO() ? t.from : E.todayISO(); for(var k = 0; k < 7 && E.weekdayNameOf(iso) !== t.weekday; k++) iso = E.addDaysISO(iso, 1); }
+  state.iso = iso; if(d.show) flash = { s: d.show.startMin, subject: d.show.subject, until: Date.now() + 1600 };
+  if(E.sameSet(idxs, state.sel.idxs)) goSee(); else { var tmp = 'tmp:' + d.id; E.UNIT_BY_ID[tmp] = { id: tmp, idxs: idxs, mask: E.maskOf(idxs), size: idxs.length, label: scopeLabel(base.scope) }; picker.set([{ op: 'add', id: tmp }]); goSee(); }
+});
+function goSee(){ state.ed = null; renderView(); $('screen-tt').scrollIntoView({ block: 'start', behavior: BLOCKS.calm() ? 'auto' : 'smooth' }); }
+function showScreen(id){ document.querySelectorAll('.screen').forEach(function(s){ s.classList.toggle('active', s.id === id); }); }
+// The Timetable's "Change this class": straight to that class. window.__brGo = { iso, s, subject }.
+function jump(){
+  var g = window.__brGo; if(!g || !me || !picker) return; window.__brGo = null;
+  state.iso = g.iso; state.ed = null; var home = myUnit(); if(home) picker.set([{ op: 'add', id: home }]); renderView();
+  var k = Object.keys(viewRows).filter(function(k){ var r = viewRows[k], i = E.ROSTER.findIndex(function(s){ return s.entry === me.entry; }); return !r.item.hiddenBy && r.item.sMin === g.s && r.item.subject === g.subject && r.who.indexOf(i) >= 0; })[0];
+  if(k) openEditor('menu', viewRows[k]);
 }
+document.addEventListener('thirty:brgo', jump);
 
 /* ================= datalists ================= */
 (function(){
@@ -598,10 +545,11 @@ var PREVIEW_ENTRY = (function(){
   var p = new URLSearchParams(location.search).get('preview');
   return p ? p.toUpperCase() : null;
 })();
+function myUnit(){ var r = me && DATA.roster[me.entry]; if(!r) return null; var bg = 'bg:' + r.branch + '·' + r.academicGroup; return me.isCreator || !E.UNIT_BY_ID[bg] ? 'grp:' + r.academicGroup : bg; }
 onAuthStateChanged(auth, function(user){
   if(!user && PREVIEW_ENTRY) user = { email: PREVIEW_ENTRY + '@iitrpr.ac.in' };
   var signedIn = !!user;
-  ['tabs', 'historyBtns', 'meBadge', 'signOutBtn'].forEach(function(id){ document.getElementById(id).style.display = 'none'; });
+  ['historyBtns', 'signOutBtn', 'announceBtn'].forEach(function(id){ document.getElementById(id).style.display = 'none'; });
   if(!signedIn){ me = null; showScreen('screen-signin'); return; }
   var entry = (user.email || '').split('@')[0].toUpperCase();
   var isCreator = entry === CREATOR_ENTRY;
@@ -613,28 +561,20 @@ onAuthStateChanged(auth, function(user){
   }
   var roster = DATA.roster[entry];
   me = { entry: entry, name: roster ? E.titleCase(roster.name) : entry, isCreator: isCreator, branch: isCreator ? null : BR_BRANCH[entry] };
-  document.getElementById('tabs').style.display = '';
-  document.getElementById('historyBtns').style.display = '';
+  document.getElementById('historyBtns').style.display = ''; document.getElementById('announceBtn').style.display = '';
   document.getElementById('signOutBtn').style.display = '';
-  var badge = document.getElementById('meBadge');
-  badge.style.display = '';
-  badge.textContent = (isCreator ? '👑 ' : '⭐ ' + E.bshort(me.branch) + ' BR · ') + me.name.split(' ')[0];
   if(!picker){
-    var universe = isCreator ? null : E.UNIT_BY_ID['br:' + me.branch].idxs;
-    document.getElementById('pickerSub').textContent = isCreator
-      ? 'Tap a kind of student — a division, a group, a lab batch, an HS section — or combine them.'
-      : 'Your branch (' + E.bshort(me.branch) + '). Tap a group, a lab batch, an HS section — or combine them. To change something for the whole batch, pick “the whole batch” when saving.';
-    var myGroup = roster ? (isCreator ? 'grp:' + roster.academicGroup : (E.UNIT_BY_ID['bg:' + roster.branch + '·' + roster.academicGroup] ? 'bg:' + roster.branch + '·' + roster.academicGroup : 'grp:' + roster.academicGroup)) : null;
-    picker = PICKER.mount(document.getElementById('picker'), {
-      query: true,   // Advanced set queries too; inside a BR's branch (universe), ¬ means "everyone in my branch except"
-      universe: universe,
-      initial: myGroup ? [{ op: 'add', id: myGroup }] : [],
+    var universe = isCreator ? null : E.UNIT_BY_ID['br:' + me.branch].idxs, home = myUnit();
+    state.iso = E.todayISO();
+    picker = PICKER.mount($('picker'), {
+      query: true,   // sets too; inside a BR's branch (universe), ¬ means "everyone in my branch except"
+      universe: universe, ask: 'Whose timetable?',
+      initial: home ? [{ op: 'add', id: home }] : [],
       onChange: function(sel){ state.sel = sel; state.ed = null; renderView(); }
     });
-    state.sel = picker.get();
+    state.sel = picker.get(); state.iso = nextDay(state.sel.idxs);
   }
-  paintHistory();
-  setTab(state.tab);
+  paintHistory(); showScreen('screen-tt'); renderView(); jump();
 });
 // ready: the boot splash (build/splash.html) stays up until Firebase has restored — or ruled out — the Google session, so the
 // sign-in screen never stands in for a loader. Firebase calls auth listeners in registration order, so by the time this one

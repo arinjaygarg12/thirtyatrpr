@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en" data-look="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- "dark" on purpose, like the other pages: it keeps Chrome's auto-dark off our colours. -->
+<meta name="color-scheme" content="dark">
+<meta name="darkreader-lock">
+<title>THIRTY@RPR — Home (draft)</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&family=Jersey+15&display=swap" media="print" onload="this.media='all'">
+<link rel="preload" href="/home/campus.json?v=bcf31fa68a" as="fetch" crossorigin>
+<script>(function(){ var w = 'sun'; try { w = JSON.parse(localStorage.getItem('thirtyatrpr_look')) || w; } catch(e){} var h = new Date().getHours(); document.documentElement.setAttribute('data-look', w === 'sun' ? (h < 6 || h > 17 ? 'dark' : 'light') : w === 'dark' ? 'dark' : 'light'); })();</script>
+<script>
+window.__noKaizenUsers = true;   // only the classic dashboard shows who uses Kaizen
+window.__overlayFast = (function(){
+  if(!window.fetch || !window.Promise) return null;
+  var base = 'https://firestore.googleapis.com/v1/projects/thirtyatrpr/databases/(default)/documents/scheduleNow/now' +
+    '?key=' + atob('QUl6YVN5QWhCVHNmdVV6X0htc1FJMGl5blVQRVhhbGdTbEJ0c1p3');
+  function val(v){
+    if(!v || 'nullValue' in v) return null;
+    if('stringValue' in v) return v.stringValue;
+    if('booleanValue' in v) return v.booleanValue;
+    if('integerValue' in v) return Number(v.integerValue);
+    if('doubleValue' in v) return v.doubleValue;
+    if('timestampValue' in v) return v.timestampValue;
+    if('arrayValue' in v) return (v.arrayValue.values || []).map(val);
+    if('mapValue' in v){ var o = {}, f = v.mapValue.fields || {}; for(var k in f) o[k] = val(f[k]); return o; }
+    return null;
+  }
+  function ask(){ return fetch(base, { cache: 'no-store' })
+    .then(function(r){ if(r.status === 404) return {}; if(!r.ok) throw new Error(r.status); return r.json(); })   // 404: no change made yet
+    .then(function(d){ var all = val({ mapValue: { fields: d.fields || {} } }).docs || {}; return Object.keys(all).map(function(id){ return Object.assign({}, all[id], { id: id }); }); })
+    .catch(function(){ return null; }); }
+  window.__overlayAsk = ask;   // the home page asks again after a lost connection
+  return ask();
+})();
+</script>
+<link rel="icon" type="image/png" sizes="64x64" href="/icons/v5/tab-64.png">
+<link rel="apple-touch-icon" href="/icons/v5/apple-touch-180.png">
+<link rel="manifest" href="/manifest-campus.webmanifest">
+<script>if(/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints < 2){ var _m = document.querySelector('link[rel=manifest]'); _m.href = _m.getAttribute('href').replace('.webmanifest', '-mac.webmanifest'); }   // Macs need the icon drawn on Apple's grid</script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="THIRTY@RPR">
+<meta name="description" content="A draft of the new THIRTY@RPR home page: the campus as a block world, your next class on it, and every feature as its own app.">
+<meta name="theme-color" content="#2f86e0">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/home/look.css?v=3ccc31e7fe">
+</head>
+<body>
+<div id="sky" aria-hidden="true"></div>
+<canvas id="world" aria-hidden="true"></canvas>
+<div id="names" aria-hidden="true" hidden></div>
+<div id="crew" aria-hidden="true" hidden></div>
+<div id="stars" aria-hidden="true" hidden></div>
+<div id="pin" class="pin" aria-hidden="true" hidden></div>
+<div id="sign" class="sign" role="status" hidden></div>
+
+<noscript><p class="trouble">This page needs JavaScript.</p></noscript>
+<a class="trouble late" href="/home-draft-1">Page not loading? Tap to try again</a>
+
+<header class="top">
+  <a class="mark" href="#" id="mark">THIRTY<i>@</i>RPR</a><span class="draft">draft</span>
+  <div class="getapp" id="getApp" role="note" hidden><span><b>More on your phone.</b> <span class="long">The Android app adds class reminders and automatic attendance.</span></span><a class="btn go" href="/download-draft-1">Get the app</a><button id="getAppX" aria-label="Hide until next time" title="Hide until next time">&times;</button></div>
+  <a class="btn names" id="brBtn" href="#br" hidden>BR Tools</a>
+  <button class="btn names" id="namesBtn" aria-pressed="false">Names</button>
+  <button class="btn names" id="skyBtn" hidden>Back to campus</button>
+  <button class="btn names" id="roomBtn" hidden>Look inside</button>
+  <a class="btn gear" href="#settings" aria-label="Settings" title="Settings"><span id="gear"></span></a>
+</header>
+<a class="alarm" id="alarm" href="#timetable" role="alert" hidden></a>
+
+<section id="game" tabindex="-1" aria-label="Walk around the campus" hidden>
+  <canvas id="gameMap" aria-hidden="true"></canvas>
+  <div id="gameGoal" class="sign" aria-hidden="true"></div>
+  <div id="gameBar" aria-hidden="true" hidden></div>
+  <div id="gameName" role="status"></div>
+  <p id="gameHint"></p>
+  <div id="gameStick" aria-hidden="true"><i></i></div>
+  <button class="btn" id="gameJump">Jump</button>
+  <button class="btn" id="gameDo" hidden></button>
+  <div id="gameMates" aria-hidden="true"></div>
+  <div id="gameCard" role="dialog" aria-labelledby="gameCardT" hidden><h2 id="gameCardT">Play together</h2><p id="gameCardP"></p><div class="row"><button class="btn" id="gameJoin"></button><button class="btn" id="gameAlone">Not now</button></div></div>
+  <div id="gameTp" role="dialog" aria-label="Teleport" hidden><div class="tp-bar"><input id="gameTpQ" type="text" placeholder="/tp library" aria-label="Where to" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button class="btn" id="gameTpX">Close</button></div><div id="gameTpList"></div><p id="gameTpNo" role="status" hidden>No place by that name.</p></div>
+  <div class="game-top"><button class="btn" id="gameTeam" aria-pressed="false">Together</button><button class="btn" id="gameTpBtn">Teleport</button><button class="btn" id="gameView" aria-pressed="false">View</button><button class="btn" id="gameExit">Leave</button></div>
+</section>
+
+<button class="finder" id="finder" aria-label="Back to the student" title="Back to the student" hidden><svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true"><path fill="#3a2418" d="M1 1h8v4h-8z"/><path fill="#e2a06f" d="M2 4h6v4h-6z"/><path fill="#1c1b3a" d="M3 5h1v1h-1zM6 5h1v1h-1z"/><path fill="#ffcf1a" d="M1 8h8v2h-8z"/></svg></button>
+
+<main id="home">
+  <section class="box now" id="now" aria-label="Your day"><div class="in">
+    <div class="now-head">
+      <button id="grab" aria-expanded="true" aria-controls="nowText tray" aria-label="Hide this card and see the whole map"><i></i></button>
+      <div class="hello" id="hello"></div>
+      <div><div class="clock" id="clock"></div><button class="wx" id="wx" title="Tap to try another sky" hidden></button></div>
+      <div class="daynav">
+        <button class="icon-btn" data-day="-1" aria-label="Previous day">&#8249;</button>
+        <button id="dayName" title="Pick a date" aria-haspopup="dialog"></button>
+        <button class="icon-btn" data-day="1" aria-label="Next day">&#8250;</button>
+      </div>
+    </div>
+    <a class="newsbar" id="newsBar" href="#news" hidden></a>
+    <div class="now-text" id="nowText"></div>
+    <div class="day"><div class="track" id="track"></div><span class="thumb" id="thumb"></span>
+      <input type="range" id="scrub" step="5" aria-label="Time of day"></div>
+    <button class="btn" id="backNow" hidden>Back to now</button>
+  </div></section>
+  <div class="box tray" id="tray"><nav class="in tiles" id="tiles" aria-label="Apps"></nav></div>
+</main>
+
+<div id="setup" role="region" aria-label="Set up" hidden></div>
+
+<dialog class="box" id="calPop" aria-label="Pick a date"></dialog>
+
+<main id="app" hidden><section class="box" id="panel"><div class="in">
+  <div class="bar"><button class="icon-btn" id="backBtn" aria-label="Back" title="Back" hidden>&#8249;</button><span class="mini" id="appIcon"></span><h1 id="appTitle" tabindex="-1"></h1><button class="icon-btn size" id="sizeBtn"><i></i></button><a class="btn close" href="#">Close</a></div>
+  <div id="appBody"></div>
+</div></section></main>
+
+<script src="/home/data.js?v=85ea1ab986"></script>
+<script>if(/[?&]data=sem1\b/.test(location.search)) document.write('<script src="/home/sem1.js"><\/script>');   // the old semester, for debugging</script>
+<script>(function(){   // what the team has loaded for itself (NATIVE.team), until the real timetable is here
+  try { var d = !/[?&]data=/.test(location.search) && JSON.parse(localStorage.getItem('thirtyatrpr_team') || 'null'), D = THIRTY_DATA; if(!d) return;
+    if(Object.keys(D.timetable).some(function(k){ return D.timetable[k].length; })) return localStorage.removeItem('thirtyatrpr_team');
+    d = d.data; ['timetable', 'instituteTimetable', 'instituteCalendar', 'courseCatalog', 'electives'].forEach(function(k){ D[k] = d[k]; }); Object.assign(D.courseNames, d.courseNames); D.draft = { badge: d.badge, title: d.title, lead: d.lead, team: d.team, clashes: d.clashes, rooms: d.rooms, noLab: d.noLab, notes: d.notes };
+  } catch(e){ console.warn(e); }
+})();</script>
+<script src="/home/engine.js?v=d50b618123"></script>
+<script>var TEAM = {"people": [{"name": "Yatharth Shrivastava", "github": "yatharth1011", "did": ["Made THIRTY@RPR and runs it.", "Suggested a home page where each feature opens like its own small app, and led Map 1.", "Chose the colourful block-game look of the home page draft."], "link": {"label": "Open Map 1", "href": "/map-draft-1"}, "e": "2026AIB1099"}, {"name": "Arinjay Garg", "github": "arinjaygarg12", "did": ["Designed the first new home page, the Cockpit. The time slider, the “Back to now” button and the card for your current class on the home page draft come from it.", "Found the file name that stopped the repo from cloning on Windows.", "Suggested live open or closed status for food outlets, and drew a logo idea.", "Suggested a lost and found page."], "link": {"label": "Open the Cockpit", "href": "https://arinjaygarg12.github.io/thirtyatrpr/public/cockpit-preview.html"}, "e": "2026MCB1513"}, {"name": "Piyush Tiwari", "github": "i-am-programmer-9", "did": ["Had the idea of a campus map, made the first prototype, and built Map 2.", "Also imagined the map in 3D. The block campus on the home page draft follows that.", "Sent the project's first pull request.", "Suggested the bus schedule.", "Suggested that a squad shows up for everyone in it.", "Asked for the phone number to be optional, so you can skip it, change it or take it off your profile.", "Built the tour that shows new students around the app.", "Asked for a light interface with fewer options on screen, and shared an attendance app worth learning from.", "Looked into how Android warns people about new apps, and said the posters should show what people need most."], "link": {"label": "Open Map 2", "href": "/map-draft-2"}, "e": "2026ESB1487"}, {"name": "Yatharth Garg", "github": "2026esb1501", "did": ["Suggested the attendance calculator: mark classes attended or missed, and see how many more you can miss.", "Spotted missing roads on the map.", "Suggested a short tour of the features that you can skip."], "e": "2026ESB1501"}, {"name": "Prathmesh Jamdade", "did": ["Suggested private notes on each class, and links to course material such as lecture slides on Drive. Both are in the Timetable app on the home page draft.", "Found and sent the institute's bus timings.", "Suggested keeping track of your marks.", "Sent the menus of Sohil Juice Corner and Kerala Canteen."], "e": "2026MCB1555"}, {"name": "Arshdeep Singh", "did": ["Suggested marking attendance on a calendar, by tapping the day.", "Suggested working from satellite imagery for the map."], "e": "2026CHB1105"}, {"name": "Dikshant Kansal", "did": ["Suggested separate starting points for students and guests.", "Suggested redrawing the map so it stays sharp, making it work on phones first, and showing the way from where you are.", "Drew logo ideas."], "e": "2026EEB1345"}, {"name": "Abhishek Yadav", "did": ["Ran the poll on how the interface should look, and pointed out parts of the new home page to take off for now.", "Shared the Iota campus map with the team.", "Spotted that the round porch of the Lecture Halls was missing its roof.", "Suggested a place that tells you what's new in the app.", "Made the first reveal videos.", "Sent the menu of CSB ki Chai."], "e": "2026AIB1003"}, {"name": "Varad", "did": ["Helped shape the food outlet idea: show whether a place is open right now, not only its timings.", "Suggested an events tracker, and finding people to share a cab, train or flight with."]}, {"name": "Rohit", "did": ["Suggested a winter look for the site. The home page draft now shows the season through Ropar's real weather."]}, {"name": "Aavik", "did": ["Suggested a place to buy and sell on campus, where seniors can pass on notes, lab coats and study material."], "e": "2026EEB1313"}, {"name": "Devansh", "did": ["Suggested sharing seniors' workshop and lab manuals with everyone."]}, {"name": "Aryan Patel", "did": ["Suggested comparing marks with the batch without names, and asked how to keep fake ones out.", "Said the videos should show the Android app, not the browser."]}, {"name": "Parv Singla", "did": ["Our senior. Made the Iota campus map that the team used as a reference."]}], "data": [["Aditya Somanath Garad", "ICDT"], ["Avishi Sood", "EE"], ["Bhaswat Das", "IKS"], ["Kshitiz Kumar", "EE"], ["Manroj Singh", "MnC"], ["Prabhnoor Singh", "AIDE"], ["Pranjal Srivastava", "MME"], ["Ronit Hiteshkumar Mohnani", "CH"], ["Saavi", "MECH"], ["Sara Bansal", "CE"], ["Sara Sethi", "CSE"], ["Sarthak Shekhar", "MECH"], ["Shreya Umavane", "HS113"], ["Sourik Ghosh", "EP"], ["Sunidhi Bhakuni", "DA"], ["Viraj Amit Bapat", "ES"]]};
+var ROLES = {
+  // The one person who built THIRTY@RPR — not a "contributor", already credited in the footer.
+  creator: ['2026AIB1099'],
+  // Students who shared branch schedule data (mail screenshots, official docs, etc.) that got
+  // integrated into the app. Add an entry number here once their data has actually been merged in
+  // (see build/merge.py for the matching "contributedBy" tags on the entries their data produced).
+  contributor: [
+    '2026EEB1369', // Kshitiz Kumar — shared G5/G6 tutorial venues & Life Skills timing
+    '2026CEB1162', // Sara Bansal — corrected the MME/CE/CH CY101 lab day
+    '2026CHB1125', // Ronit Hiteshkumar Mohnani — corrected the G11 WP101 lab day & Life Skills timing
+    '2026CSB1269', // Sara Sethi — shared the CSE batch's CY101 tutorial slot
+    '2026ESB1499', // Viraj Amit Bapat — shared the G4 PH101 tutorial venue & corrected the ES WP101 lab day
+    '2026EPB1468', // Sourik Ghosh — corrected the EP TL101 lab day & shared the EP CY101 tutorial + Life Skills timing
+    '2026MEB1647', // Sarthak Shekhar — corrected the ME CY101 lab day, shared the ME CY101 tutorial & refined the G11 WP101 lab time
+    '2026MMB1686', // Pranjal Srivastava — MME's first contributor: fixed a real CE/MME group-label collision bug (WP101 lab) & shared the MME CY101 tutorial
+    '2026ICB1429', // Aditya Somanath Garad — ICDT's first contributor: shared ICDT's distinct timetable (own CY101 lab length, Life Skills session, corrected WP101 lab off the list entirely)
+    '2026MCB1521', // Bhaswat Das — corrected the IK101 (IKS) elective's days to Wed/Thu/Fri, not Mon/Tue/Wed
+    '2026MCB1570', // Shreya Umavane — confirmed HS113 is off for every session before Mid-Sem week
+    '2026MEB1641', // Saavi — shared the Academic Section's rechecked Mid-Sem seating workbook, which filled in the missing 18 Sept CY101 exam seat/venue for all of D3/D4
+    '2026AIB1067', // Prabhnoor Singh — shared HS113's project-group sheet (29 groups) and the progress-session days (Wed G1-10, Thu G11-20, Fri G20-29)
+  ],
+};
+</script>
+<script src="/home/shared.js?v=146386ff6c"></script>
+<script src="/home/embed.js?v=741d31db3d"></script>
+<script src="/home/world.js?v=ca1a3f3e51"></script>
+<script src="/home/app.js?v=4230cd3a4a"></script>
+<script type="module">
+// Shared, READ-ONLY Firestore bridge for the student-facing pages (main app + spectate). Loaded as
+// its own <script type="module"> — never shares scope with app3.js/spectate.js (both plain classic
+// scripts) — so it talks to the rest of the page through one deliberately tiny, explicit surface:
+// window.__liveOverlay (the raw array of scheduleOverlay docs) plus a 'thirty:overlay' event fired
+// on every update. This keeps the bulk of the Firebase SDK's write-capable surface out of these
+// pages entirely — only build/br.js (the authoring tool) ever imports the write functions.
+//
+// Deliberately resilient to Firestore being slow/unreachable: the page has already rendered from
+// the static baked-in DATA by the time this resolves (or fails) — this only ever ADDS live BR
+// corrections on top, never blocks or delays the first paint.
+// The Firebase SDK is imported only AFTER the page's own load event (dynamic import below), not statically: static module
+// imports from gstatic.com are subresources of the page, so the browser kept "loading" — including Chrome's progress bar
+// at the top of the installed app — until two Firebase modules and their dependencies had downloaded. The live edits are
+// not delayed in practice: app3.js reads them straight away over REST (window.__overlayFast) and this listener takes over.
+const FB_V = 'https://www.gstatic.com/firebasejs/12.19.0/';
+const firebaseConfig = {
+  projectId: "thirtyatrpr",
+  appId: "1:179913818545:web:5b9ac08846032badbafd90",
+  storageBucket: "thirtyatrpr.firebasestorage.app",
+  apiKey: atob("QUl6YVN5QWhCVHNmdVV6X0htc1FJMGl5blVQRVhhbGdTbEJ0c1p3"),
+  authDomain: "thirtyatrpr.firebaseapp.com",
+  messagingSenderId: "179913818545"
+};
+
+function init(appMod, fsMod) {
+  const { initializeApp, getApps, getApp } = appMod;
+  const { getFirestore, collection, doc, onSnapshot } = fsMod;
+  try {
+    // The creator-only Kaizen bridge (kaizen_bridge.js) may have created the default app first.
+    const fbApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
+    const db = getFirestore(fbApp);
+    window.__liveOverlay = [];
+    // /scheduleNow/now holds every change in one document (see firestore.rules): one read per opening.
+    // Without a connection the SDK answers from its own empty memory (fromCache): that is "I don't know", never "no changes".
+    // It also says so when a connection is lost later on, and again when it is back.
+    onSnapshot(doc(db, 'scheduleNow', 'now'), { includeMetadataChanges: true }, function(snap){
+      if(snap.metadata.fromCache) return void document.dispatchEvent(new CustomEvent('thirty:overlay-failed', { detail: 'offline' }));
+      if(snap.metadata.hasPendingWrites) return;
+      window.__liveOverlaySdk = true;   // from here on the SDK is the source; app3's REST fast path stands down
+      var all = snap.exists() && snap.data().docs || {};
+      window.__liveOverlay = Object.keys(all).map(function(id){ return Object.assign({ id: id }, all[id]); });
+      document.dispatchEvent(new CustomEvent('thirty:overlay'));
+    }, function(err){
+      // Read is public (no sign-in) — students never authenticate on this page at all. A failure
+      // here (offline, Firestore down, ad-blocker) is expected sometimes and not fatal: the static
+      // baked schedule has already rendered by the time this listener even attaches.
+      console.warn('live overlay unavailable (this is fine — static schedule is unaffected):', err && err.message);
+      document.dispatchEvent(new CustomEvent('thirty:overlay-failed', { detail: (err && err.code) || 'error' }));
+    });
+    // Who uses Kaizen (public, see firestore.rules) — the dashboard greets them in kaizen style and colours their
+    // names in Squads. window.__kaizenUsers = { entry: { on } }, plus a 'thirty:kaizen-users' event on every change.
+    if(!window.__noKaizenUsers) onSnapshot(collection(db, 'kaizenUsers'), function(snap){
+      var users = {};
+      snap.docs.forEach(function(d){ users[d.id] = { on: !!d.data().on }; });
+      window.__kaizenUsers = users;
+      document.dispatchEvent(new CustomEvent('thirty:kaizen-users'));
+    }, function(err){ console.warn('kaizen users list unavailable:', err && err.code); });
+  } catch(err){
+    console.warn('live overlay bridge failed to init (this is fine — static schedule is unaffected):', err);
+    document.dispatchEvent(new CustomEvent('thirty:overlay-failed', { detail: 'init' }));
+  }
+}
+
+function start() {
+  Promise.all([import(FB_V + 'firebase-app.js'), import(FB_V + 'firebase-firestore.js')])
+    .then(function (m) { init(m[0], m[1]); })
+    .catch(function (err) {
+      console.warn('live overlay bridge failed to load the Firebase SDK (this is fine — static schedule is unaffected):', err);
+      document.dispatchEvent(new CustomEvent('thirty:overlay-failed', { detail: 'init' }));
+    });
+}
+if (document.readyState === 'complete') start();
+else window.addEventListener('load', start, { once: true });
+
+</script>
+</body>
+</html>
